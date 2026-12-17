@@ -1,12 +1,17 @@
 name: checks
 on:
   push:
-    branches: ['**']
+    branches: [master]
   pull_request:
   workflow_call:
 
 permissions:
   contents: read
+
+# Each PR has its own merge ref. Keep release preflight separate from master pushes.
+concurrency:
+  group: xconfig-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
   test:
