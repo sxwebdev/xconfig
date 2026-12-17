@@ -157,8 +157,8 @@ func detectEnvPrefix(fields flat.Fields) string {
 		if meta == unprefixed {
 			return ""
 		}
-		if strings.HasSuffix(meta, "_"+unprefixed) {
-			return strings.TrimSuffix(meta, "_"+unprefixed)
+		if before, ok := strings.CutSuffix(meta, "_"+unprefixed); ok {
+			return before
 		}
 	}
 	return ""

@@ -45,7 +45,8 @@ func TestSliceDefaults_ViaXconfigLoad_Yaml(t *testing.T) {
 	}
 
 	cfg := &sliceRoot{}
-	_, err = xconfig.Load(cfg,
+	_, err = xconfig.Load(
+		cfg,
 		xconfig.WithLoader(l),
 		xconfig.WithSkipEnv(),
 		xconfig.WithSkipFlags(),

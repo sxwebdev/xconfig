@@ -62,6 +62,10 @@ func New(opts ...Option) *Watcher {
 // busy neighbour such as a log file does not cause reloads. A directory that
 // does not exist yet is skipped and left to the refresh ticks.
 func (w *Watcher) Watch(ctx context.Context, paths []string, notify func()) error {
+	return w.watch(ctx, paths, notify, nil)
+}
+
+func (w *Watcher) watch(ctx context.Context, paths []string, notify func(), ready chan<- struct{}) error {
 	fw, err := fsnotify.NewWatcher()
 	if err != nil {
 		return err
@@ -76,6 +80,10 @@ func (w *Watcher) Watch(ctx context.Context, paths []string, notify func()) erro
 			}
 			return fmt.Errorf("watch %s: %w", dir, err)
 		}
+	}
+
+	if ready != nil {
+		close(ready)
 	}
 
 	// Stopped until the first event; since Go 1.23 a stopped timer never

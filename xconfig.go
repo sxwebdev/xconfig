@@ -536,7 +536,7 @@ func ApplyDefaults(v any) error {
 			return nil
 		}
 
-		for i := 0; i < elem.Len(); i++ {
+		for i := range elem.Len() {
 			item := elem.Index(i)
 			switch item.Kind() {
 			case reflect.Pointer:

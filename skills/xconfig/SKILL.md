@@ -9,7 +9,7 @@ description: >-
 license: MIT
 metadata:
   author: "sxwebdev"
-  version: "1.2.0"
+  version: "1.2.1"
   repo: "github.com/sxwebdev/xconfig"
 allowed-tools: Read Edit Write Glob Grep Agent AskUserQuestion
 ---
@@ -17,6 +17,8 @@ allowed-tools: Read Edit Write Glob Grep Agent AskUserQuestion
 # xconfig — Go Configuration Management Library
 
 ## Start here
+
+- Check that the consuming project supports Go 1.27.0 or newer before upgrading to xconfig v0.7.0.
 
 - For local secrets, private configuration, CLI installation or migration, follow
   [Encrypted local profiles](references/local.md) before inspecting the service.
@@ -71,7 +73,7 @@ plugins/
 decoders/
   xconfigyaml/      — YAML decoder (go-yaml)
   xconfigdotenv/    — .env file decoder (godotenv)
-  xconfigjson/      — JSON decoder (encoding/json)
+  xconfigjson/      — JSON decoder (encoding/json/v2)
 
 sourcers/
   xconfiglocal/     — Encrypted local storage, native key stores and session client
@@ -210,9 +212,12 @@ anchors the full env name, prepended only with the global plugin prefix.
 
 ### Working with the loader
 
+For JSON files, register `xconfigjson.New().Unmarshal`. Check the spelling and
+case of struct tags against synthetic fixtures. See the [JSON migration notes](references/api.md#xconfigjson).
+
 ```go
 l, err := loader.NewLoader(map[string]loader.Unmarshal{
-    "json": json.Unmarshal,
+    "json": xconfigjson.New().Unmarshal,
     "yaml": xconfigyaml.New().Unmarshal,
     "env":  xconfigdotenv.New().Unmarshal,
 })
@@ -356,7 +361,7 @@ Output:
 package httpconfig
 
 import (
-    "encoding/json"
+    "encoding/json/v2"
     "io"
     "net/http"
 

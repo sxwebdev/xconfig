@@ -19,15 +19,15 @@ func (m *Manager) lock(ctx context.Context, fn func() error) error {
 		return err
 	}
 	for _, dir := range []string{filepath.Dir(m.path), m.path} {
-		if err := os.MkdirAll(dir, 0700); err != nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
 		st, err := os.Lstat(dir)
-		if err != nil || !st.IsDir() || st.Mode().Perm()&0077 != 0 {
+		if err != nil || !st.IsDir() || st.Mode().Perm()&0o077 != 0 {
 			return ErrAccessDenied
 		}
 	}
-	f, err := os.OpenFile(filepath.Join(m.path, "."+m.name()+".lock"), os.O_CREATE|os.O_RDWR|unix.O_NOFOLLOW, 0600)
+	f, err := os.OpenFile(filepath.Join(m.path, "."+m.name()+".lock"), os.O_CREATE|os.O_RDWR|unix.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return err
 	}

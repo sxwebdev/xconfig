@@ -86,3 +86,17 @@ func TestValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateSkipsUnexportedFields(t *testing.T) {
+	cfg := struct {
+		private nestedStruct
+		Public  nestedStruct
+	}{Public: nestedStruct{Str: "valid"}}
+	conf, err := xconfig.Custom(&cfg, validate.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := conf.Parse(); err != nil {
+		t.Fatal(err)
+	}
+}

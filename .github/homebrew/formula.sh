@@ -2,7 +2,7 @@
 # Prints the Homebrew formula of a release, from formula.rb.tmpl and the
 # release's checksums.txt:
 #
-#   formula.sh v0.1.0 checksums.txt https://github.com/sxwebdev/xconfig/releases/download/v0.1.0
+#   formula.sh v0.7.0 checksums.txt https://github.com/sxwebdev/xconfig/releases/download/v0.7.0
 set -euo pipefail
 
 name=xconfig
@@ -13,6 +13,14 @@ base="$3"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version: $1" >&2; exit 1; }
 
 args=(-e "s|@VERSION@|${version}|g" -e "s|@BASE@|${base}|g")
+# The tap's first 0.7.0 formula builds from source. Give the binary release
+# a higher package version so brew upgrade picks it up, then reset on 0.7.1.
+if [[ "$version" == "0.7.0" ]]; then
+  args+=(-e 's/^@REVISION@$/  revision 1/')
+else
+  args+=(-e '/^@REVISION@$/d')
+fi
+
 for target in darwin_arm64 darwin_amd64 linux_arm64 linux_amd64; do
   archive="${name}_${version}_${target}.tar.gz"
   sha="$(awk -v f="$archive" '$2 == f { print $1 }' "$checksums")"

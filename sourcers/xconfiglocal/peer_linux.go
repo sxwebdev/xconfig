@@ -15,13 +15,18 @@ func peerPID(fd int) int {
 	}
 	return int(cred.Pid)
 }
+
 func parentPID(pid int) int {
 	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 	if err != nil {
 		return 0
 	}
 	s := string(b)
-	fields := strings.Fields(s[strings.LastIndexByte(s, ')')+1:])
+	_, tail, ok := strings.CutLast(s, ")")
+	if !ok {
+		return 0
+	}
+	fields := strings.Fields(tail)
 	if len(fields) < 2 {
 		return 0
 	}

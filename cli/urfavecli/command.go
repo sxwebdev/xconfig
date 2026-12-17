@@ -4,7 +4,8 @@ package urfavecli
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"maps"
 	"os"
@@ -131,7 +132,10 @@ func action(cfg Config, name string) cli.ActionFunc {
 		if name == "run" && len(args) == 0 || name != "run" && len(args) != 0 || name == "destroy" && !c.Bool("yes") {
 			return ErrUsage
 		}
-		write := func(v any) error { return json.NewEncoder(c.Root().Writer).Encode(v) }
+		write := func(v any) error {
+			enc := jsontext.NewEncoder(c.Root().Writer, jsontext.EscapeForHTML(true), jsontext.EscapeForJS(true))
+			return json.MarshalEncode(enc, v, json.FormatNilSliceAsNull(true))
+		}
 		var fields map[string]string
 		if name == "import" {
 			fields, err = cfg.ReadFile(c.String("from"), c.StringSlice("keys"))

@@ -2,7 +2,8 @@ package xconfiglocal
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"maps"
@@ -83,20 +84,20 @@ func (c *Client) fetch(ctx context.Context, selectFn selectKeys) (map[string]str
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.m.cfg.Timeout)
 	defer cancel()
-	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
+	conn, err := (&net.Dialer{}).DialUnix(ctx, "unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		return nil, sessionError(ctx)
 	}
 	defer func() { _ = conn.Close() }()
-	if !isSupervisor(conn.(*net.UnixConn)) {
+	if !isSupervisor(conn) {
 		return nil, ErrAccessDenied
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
-	dec := json.NewDecoder(io.LimitReader(conn, 2*maxFile))
-	enc := json.NewEncoder(conn)
+	dec := jsontext.NewDecoder(io.LimitReader(conn, 2*maxFile))
+	enc := jsontext.NewEncoder(conn)
 	var meta catalog
-	if dec.Decode(&meta) != nil {
+	if json.UnmarshalDecode(dec, &meta) != nil {
 		return nil, sessionError(ctx)
 	}
 	if meta.Failed {
@@ -110,7 +111,7 @@ func (c *Client) fetch(ctx context.Context, selectFn selectKeys) (map[string]str
 		return nil, err
 	}
 	var values map[string]string
-	if enc.Encode(keys) != nil || dec.Decode(&values) != nil || values == nil {
+	if json.MarshalEncode(enc, keys, json.FormatNilSliceAsNull(true)) != nil || json.UnmarshalDecode(dec, &values) != nil || values == nil {
 		return nil, sessionError(ctx)
 	}
 	return values, nil
@@ -177,28 +178,29 @@ func (m *Manager) serve(conn *net.UnixConn, u *unlocked) {
 	if conn.SetDeadline(time.Now().Add(m.cfg.Timeout)) != nil {
 		return
 	}
-	enc := json.NewEncoder(conn)
+	enc := jsontext.NewEncoder(conn)
 	b, err := m.read()
 	if errors.Is(err, ErrCorruptedStorage) {
-		_ = enc.Encode(catalog{Failed: true})
+		_ = json.MarshalEncode(enc, catalog{Failed: true})
 		return
 	}
 	if err != nil || m.id(b[:headerSize]) != u.id {
 		return
 	}
 	if u.decode(b) != nil {
-		_ = enc.Encode(catalog{Failed: true})
+		_ = json.MarshalEncode(enc, catalog{Failed: true})
 		return
 	}
 	defer func() { u.entries = nil }()
-	if enc.Encode(catalog{Scope: m.scope(), Keys: slices.Sorted(maps.Keys(u.entries))}) != nil {
+	if json.MarshalEncode(enc, catalog{Scope: m.scope(), Keys: slices.Sorted(maps.Keys(u.entries))}) != nil {
 		return
 	}
 	var keys []string
-	if json.NewDecoder(io.LimitReader(conn, maxFile)).Decode(&keys) != nil || !allowedPeer(conn) {
+	dec := jsontext.NewDecoder(io.LimitReader(conn, maxFile))
+	if json.UnmarshalDecode(dec, &keys) != nil || !allowedPeer(conn) {
 		return
 	}
-	_ = enc.Encode(selectValues(u.entries, keys))
+	_ = json.MarshalEncode(enc, selectValues(u.entries, keys), json.Deterministic(true))
 }
 
 // NewFromSession accepts the entire project identity selected by xconfig run

@@ -134,8 +134,7 @@ func findFieldByFlatSegment(structType reflect.Type, seg string) (reflect.Struct
 
 	// Otherwise, try to match by tags. This matters when flat names were overridden
 	// with `xconfig:"..."` (often snake_case), because FieldByName() won't find it.
-	for i := 0; i < structType.NumField(); i++ {
-		sf := structType.Field(i)
+	for sf := range structType.Fields() {
 		if !sf.IsExported() {
 			continue
 		}

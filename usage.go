@@ -2,8 +2,9 @@ package xconfig
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -127,24 +128,14 @@ func getHeaders(fs flat.Fields) []string {
 		"env":   4,
 	}
 
-	weight := func(tags []string, i int) int {
-		key := tags[i]
-		w, ok := weights[key]
-		if !ok {
-			return 98
+	weight := func(key string) int {
+		if w, ok := weights[key]; ok {
+			return w
 		}
-		return w
+		return 98
 	}
-
-	sort.SliceStable(tags, func(i, j int) bool {
-		iw := weight(tags, i)
-		jw := weight(tags, j)
-
-		if iw == jw {
-			return tags[i] < tags[j]
-		}
-
-		return iw < jw
+	slices.SortFunc(tags, func(a, b string) int {
+		return cmp.Or(cmp.Compare(weight(a), weight(b)), strings.Compare(a, b))
 	})
 
 	return tags

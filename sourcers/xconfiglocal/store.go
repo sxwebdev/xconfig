@@ -6,7 +6,8 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"io/fs"
@@ -146,7 +147,7 @@ func (m *Manager) save(u *unlocked) error {
 	if err != nil {
 		return err
 	}
-	plain, err := json.Marshal(u.entries)
+	plain, err := json.Marshal(u.entries, json.Deterministic(true), jsontext.EscapeForHTML(true), jsontext.EscapeForJS(true))
 	if err != nil {
 		return ErrInvalidValue
 	}

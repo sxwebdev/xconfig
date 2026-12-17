@@ -1,13 +1,13 @@
 package integration_test
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/sxwebdev/xconfig"
+	"github.com/sxwebdev/xconfig/decoders/xconfigjson"
 	"github.com/sxwebdev/xconfig/plugins/loader"
 )
 
@@ -39,7 +39,7 @@ func TestUnknownFieldsJSON_SimpleStruct(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": xconfigjson.New().Unmarshal,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -104,7 +104,7 @@ func TestUnknownFieldsJSON_NestedStruct(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": xconfigjson.New().Unmarshal,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -165,7 +165,7 @@ func TestUnknownFieldsJSON_Arrays(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": xconfigjson.New().Unmarshal,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -218,7 +218,7 @@ func TestUnknownFieldsJSON_Maps(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": xconfigjson.New().Unmarshal,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -272,7 +272,7 @@ func TestUnknownFieldsJSON_DisallowStrict(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": xconfigjson.New().Unmarshal,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -285,7 +285,8 @@ func TestUnknownFieldsJSON_DisallowStrict(t *testing.T) {
 	cfg := &Config{}
 	os.Args = os.Args[:1]
 
-	_, err = xconfig.Load(cfg,
+	_, err = xconfig.Load(
+		cfg,
 		xconfig.WithLoader(l),
 		xconfig.WithDisallowUnknownFields(),
 	)
@@ -327,7 +328,7 @@ func TestUnknownFieldsJSON_NoUnknownFields(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": xconfigjson.New().Unmarshal,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -340,7 +341,8 @@ func TestUnknownFieldsJSON_NoUnknownFields(t *testing.T) {
 	cfg := &Config{}
 	os.Args = os.Args[:1]
 
-	c, err := xconfig.Load(cfg,
+	c, err := xconfig.Load(
+		cfg,
 		xconfig.WithLoader(l),
 		xconfig.WithDisallowUnknownFields(),
 	)
@@ -382,7 +384,7 @@ func TestUnknownFieldsJSON_CaseInsensitive(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": xconfigjson.New().Unmarshal,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -448,7 +450,7 @@ func TestUnknownFieldsJSON_ComplexNesting(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": xconfigjson.New().Unmarshal,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)

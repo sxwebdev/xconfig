@@ -14,6 +14,8 @@ func TestImport(t *testing.T) {
 		{"dotenv", ".env", "TOKEN='a=b'\nPORT=8080", "TOKEN", "a=b"},
 		{"yaml", ".yaml", "db:\n  password: fake\n", "DB_PASSWORD", "fake"},
 		{"array", ".json", `{"nodes":[{"port":8443}]}`, "NODES_0_PORT", "8443"},
+		{"large-id", ".json", `{"client":{"id":9007199254740993}}`, "CLIENT_ID", "9007199254740993"},
+		{"duplicate-json", ".json", `{"key":1,"key":2}`, "", ""},
 		{"escaped-json", ".json", `{"token":"abc\u0064"}`, "TOKEN", "abcd"},
 		{"collision", ".yaml", "db_password: first\ndb:\n  password: duplicate", "", ""},
 		{"duplicate", ".env", "TOKEN=one\nTOKEN=two\n", "", ""},
@@ -23,7 +25,7 @@ func TestImport(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(t.TempDir(), "source"+tc.ext)
-			if err := os.WriteFile(path, []byte(tc.body), 0600); err != nil {
+			if err := os.WriteFile(path, []byte(tc.body), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			var keys []string
@@ -43,10 +45,11 @@ func TestImport(t *testing.T) {
 		})
 	}
 }
+
 func TestStandalone(t *testing.T) {
 	t.Setenv("XCONFIG_APP", "fixture")
 	path := filepath.Join(t.TempDir(), "test.env")
-	if err := os.WriteFile(path, []byte("TOKEN=canary\nOTHER=canary"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("TOKEN=canary\nOTHER=canary"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, a := range []struct {

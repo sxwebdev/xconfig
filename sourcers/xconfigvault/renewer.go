@@ -2,7 +2,6 @@ package xconfigvault
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"sync"
 	"time"
@@ -53,8 +52,7 @@ func (r *tokenRenewer) start(ctx context.Context) {
 	// Lookup current token to initialize lease info.
 	r.initTokenInfo(ctx)
 
-	r.wg.Add(1)
-	go r.loop(ctx)
+	r.wg.Go(func() { r.loop(ctx) })
 }
 
 // stop cancels the renewal loop and waits for it to finish.
@@ -84,14 +82,16 @@ func (r *tokenRenewer) initTokenInfo(ctx context.Context) {
 	}
 }
 
-// toFloat64 converts a JSON number value to float64.
-// Handles float64, json.Number, int, and int64.
+// toFloat64 accepts native numbers and numeric values returned by the Vault SDK.
 func toFloat64(v any) float64 {
 	switch n := v.(type) {
 	case float64:
 		return n
-	case json.Number:
-		f, _ := n.Float64()
+	case interface{ Float64() (float64, error) }:
+		f, err := n.Float64()
+		if err != nil {
+			return 0
+		}
 		return f
 	case int:
 		return float64(n)
@@ -103,7 +103,6 @@ func toFloat64(v any) float64 {
 }
 
 func (r *tokenRenewer) loop(ctx context.Context) {
-	defer r.wg.Done()
 	ticker := time.NewTicker(r.cfg.CheckInterval)
 	defer ticker.Stop()
 

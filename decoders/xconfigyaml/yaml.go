@@ -26,8 +26,7 @@ func (d *Decoder) Unmarshal(data []byte, v any) error {
 		return nil
 	}
 
-	var yamlErr yaml.Error
-	if errors.As(err, &yamlErr) {
+	if yamlErr, ok := errors.AsType[yaml.Error](err); ok {
 		if tok := yamlErr.GetToken(); tok != nil && tok.Position != nil {
 			return fmt.Errorf("invalid YAML at line %d, column %d", tok.Position.Line, tok.Position.Column)
 		}

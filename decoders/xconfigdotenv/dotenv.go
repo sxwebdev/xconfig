@@ -2,6 +2,7 @@ package xconfigdotenv
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -56,15 +57,12 @@ func (d *Decoder) Unmarshal(data []byte, v any) error {
 
 // assignValue tries to place rawVal (string) into field v (reflect.Value of a struct)
 func assignValue(v reflect.Value, parts []string, rawVal string) error {
-	typ := v.Type()
-
 	// Iterate over all prefixes from longest to shortest
 	for prefixLen := len(parts); prefixLen >= 1; prefixLen-- {
 		prefixJoined := strings.Join(parts[:prefixLen], "_")
 		normalizedPrefix := normalize(prefixJoined)
 
-		for i := 0; i < typ.NumField(); i++ {
-			field := typ.Field(i)
+		for field, fieldVal := range v.Fields() {
 			// normalize the field name and its type name
 			fieldNameNorm := normalize(field.Name)
 			fieldTypeNameNorm := normalize(field.Type.Name())
@@ -75,8 +73,10 @@ func assignValue(v reflect.Value, parts []string, rawVal string) error {
 				continue
 			}
 
-			// Found a matching field - obtain it via unsafe to handle private fields
-			fieldVal := getFieldValue(v, i)
+			// The dotenv decoder also supports addressable private fields.
+			if !fieldVal.CanSet() && fieldVal.CanAddr() {
+				fieldVal = reflect.NewAt(fieldVal.Type(), unsafe.Pointer(fieldVal.UnsafeAddr())).Elem()
+			}
 			leftover := parts[prefixLen:] // segments "after" the current prefix
 
 			// 1) If leftover is empty, this is a "leaf" field: a basic type or a pointer to a basic type
@@ -90,9 +90,7 @@ func assignValue(v reflect.Value, parts []string, rawVal string) error {
 				// Pointer: if nil – create a new one; then expect a struct and recurse into it
 				if fieldVal.IsNil() {
 					newPtr := reflect.New(fieldVal.Type().Elem())
-					if err := setWithReflect(fieldVal, newPtr); err != nil {
-						return err
-					}
+					fieldVal.Set(newPtr)
 				}
 				elem := fieldVal.Elem()
 				if elem.Kind() == reflect.Struct {
@@ -106,14 +104,9 @@ func assignValue(v reflect.Value, parts []string, rawVal string) error {
 
 			case reflect.Map:
 				// Map: join leftover to form the key; rawVal is the value
-				if len(leftover) == 0 {
-					return fmt.Errorf("map field %q but no key given (leftover is empty)", field.Name)
-				}
 				if fieldVal.IsNil() { // initialize if needed
 					newMap := reflect.MakeMap(fieldVal.Type())
-					if err := setWithReflect(fieldVal, newMap); err != nil {
-						return err
-					}
+					fieldVal.Set(newMap)
 				}
 				mapKey := strings.Join(leftover, "_")
 				return setMapValue(fieldVal, mapKey, rawVal)
@@ -122,32 +115,15 @@ func assignValue(v reflect.Value, parts []string, rawVal string) error {
 				// Slice: leftover[0] is the index (number), leftover[1:] is nesting inside the element (if any)
 				idxStr := leftover[0]
 				ix, err := strconv.Atoi(idxStr)
-				if err != nil {
-					return fmt.Errorf("cannot parse slice index %q for field %q", idxStr, field.Name)
+				// Check both the length increment and the backing array size.
+				size := max(1, fieldVal.Type().Elem().Size())
+				if err != nil || ix < 0 || uintptr(ix) >= math.MaxInt/size {
+					return fmt.Errorf("invalid slice index %q for field %q", idxStr, field.Name)
 				}
-				// If the slice is nil – initialize an empty one
-				if fieldVal.IsNil() {
-					newSlice := reflect.MakeSlice(fieldVal.Type(), 0, 0)
-					if err := setWithReflect(fieldVal, newSlice); err != nil {
-						return err
-					}
-				}
-				// Grow the slice if needed
-				curLen := fieldVal.Len()
-				if ix >= curLen {
-					newLen := ix + 1
-					newSlice := reflect.MakeSlice(fieldVal.Type(), newLen, newLen)
-					// Copy elements into the new slice
-					for j := 0; j < curLen; j++ {
-						elem := fieldVal.Index(j)
-						target := newSlice.Index(j)
-						if err := setWithReflect(target, elem); err != nil {
-							return err
-						}
-					}
-					if err := setWithReflect(fieldVal, newSlice); err != nil {
-						return err
-					}
+				if ix >= fieldVal.Len() {
+					newSlice := reflect.MakeSlice(fieldVal.Type(), ix+1, ix+1)
+					reflect.Copy(newSlice, fieldVal)
+					fieldVal.Set(newSlice)
 				}
 				// Get the element
 				elemVal := fieldVal.Index(ix)
@@ -157,9 +133,10 @@ func assignValue(v reflect.Value, parts []string, rawVal string) error {
 					case reflect.Pointer:
 						if elemVal.IsNil() {
 							newPtr := reflect.New(elemVal.Type().Elem())
-							if err := setWithReflect(elemVal, newPtr); err != nil {
-								return err
-							}
+							elemVal.Set(newPtr)
+						}
+						if elemVal.Elem().Kind() != reflect.Struct {
+							return fmt.Errorf("cannot descend into slice element %s for field %q", elemVal.Type(), field.Name)
 						}
 						return assignValue(elemVal.Elem(), leftover[1:], rawVal)
 					case reflect.Struct:
@@ -182,35 +159,16 @@ func assignValue(v reflect.Value, parts []string, rawVal string) error {
 	return nil
 }
 
-// getFieldValue returns the field value by index, supporting private fields via unsafe
-func getFieldValue(structVal reflect.Value, fieldIndex int) reflect.Value {
-	field := structVal.Field(fieldIndex)
-
-	// If the field is exported, return it as-is
-	if field.CanSet() {
-		return field
-	}
-
-	// For private fields, use unsafe
-	if structVal.CanAddr() {
-		structType := structVal.Type()
-		fieldType := structType.Field(fieldIndex)
-		fieldPtr := unsafe.Pointer(uintptr(unsafe.Pointer(structVal.UnsafeAddr())) + fieldType.Offset)
-		return reflect.NewAt(fieldType.Type, fieldPtr).Elem()
-	}
-
-	return field
-}
-
 // setBasicValue converts the rawVal string into the basic type fieldVal.Type()
 func setBasicValue(fieldVal reflect.Value, rawVal string) error {
 	// Special case: time.Duration
-	if fieldVal.Type() == reflect.TypeOf(time.Duration(0)) {
+	if fieldVal.Type() == reflect.TypeFor[time.Duration]() {
 		dur, err := time.ParseDuration(rawVal)
 		if err != nil {
 			return fmt.Errorf("cannot parse %q as Duration: %w", rawVal, err)
 		}
-		return setWithReflect(fieldVal, reflect.ValueOf(dur))
+		fieldVal.Set(reflect.ValueOf(dur))
+		return nil
 	}
 
 	ft := fieldVal.Type()
@@ -254,35 +212,15 @@ func setBasicValue(fieldVal reflect.Value, rawVal string) error {
 		// pointer: if nil – create it, then recursively write inside
 		if fieldVal.IsNil() {
 			newPtr := reflect.New(ft.Elem())
-			if err := setWithReflect(fieldVal, newPtr); err != nil {
-				return err
-			}
+			fieldVal.Set(newPtr)
 		}
 		return setBasicValue(fieldVal.Elem(), rawVal)
 	default:
 		return fmt.Errorf("unsupported kind %s for value %q", kind, rawVal)
 	}
 
-	return setWithReflect(fieldVal, cv)
-}
-
-// setWithReflect writes cv into fieldVal, supporting private fields via unsafe
-func setWithReflect(fieldVal, cv reflect.Value) error {
-	// Try the normal way for exported fields
-	if fieldVal.CanSet() {
-		fieldVal.Set(cv)
-		return nil
-	}
-
-	// For private fields, use unsafe if the field is addressable
-	if fieldVal.CanAddr() {
-		ptr := unsafe.Pointer(fieldVal.UnsafeAddr())
-		realVal := reflect.NewAt(fieldVal.Type(), ptr).Elem()
-		realVal.Set(cv)
-		return nil
-	}
-
-	return fmt.Errorf("cannot set field of kind %s (not addressable)", fieldVal.Kind())
+	fieldVal.Set(cv)
+	return nil
 }
 
 // setMapValue puts rawVal (string) into map[string]X
@@ -307,21 +245,8 @@ func setMapValue(mapVal reflect.Value, mapKey, rawVal string) error {
 		cv = tmp
 	}
 
-	// Set the value in the map
-	if mapVal.CanSet() {
-		mapVal.SetMapIndex(reflect.ValueOf(mapKey), cv)
-		return nil
-	}
-
-	// For private map fields
-	if mapVal.CanAddr() {
-		ptr := unsafe.Pointer(mapVal.UnsafeAddr())
-		realMap := reflect.NewAt(mapVal.Type(), ptr).Elem()
-		realMap.SetMapIndex(reflect.ValueOf(mapKey), cv)
-		return nil
-	}
-
-	return fmt.Errorf("cannot set map key %q on unexported field", mapKey)
+	mapVal.SetMapIndex(reflect.ValueOf(mapKey).Convert(keyType), cv)
+	return nil
 }
 
 // normalize removes all '_' and lowercases the string

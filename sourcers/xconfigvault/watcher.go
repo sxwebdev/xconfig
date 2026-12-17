@@ -2,6 +2,7 @@ package xconfigvault
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 )
@@ -22,25 +23,25 @@ type WatchOptions struct {
 	RefreshInterval time.Duration
 
 	// OnChange callback when any watched secret changes.
-	// Called synchronously - long operations should be done in a goroutine.
+	// Runs synchronously. Call Close or StopWatching from a separate goroutine.
 	OnChange func(event SecretChangeEvent)
 }
 
 // secretWatcher watches secrets for changes.
 type secretWatcher struct {
-	client    *Client
-	options   *WatchOptions
-	changes   chan SecretChangeEvent
-	stopCh    chan struct{}
-	stopped   bool
+	client  *Client
+	options WatchOptions
+	changes chan SecretChangeEvent
+	done    <-chan struct{}
+	cancel  context.CancelFunc
+	wg      sync.WaitGroup
+
+	// client.mu protects callbacks and options.Paths.
 	callbacks []func(SecretChangeEvent)
-	wg        sync.WaitGroup
-	mu        sync.Mutex
 }
 
-// Watch starts watching secrets for changes.
-// Returns a channel that receives change events.
-// The returned channel is closed when the context is canceled or the client is closed.
+// Watch starts watching secrets for changes. A new Watch replaces the previous
+// watcher. Its channel closes on cancellation, replacement or client shutdown.
 func (c *Client) Watch(ctx context.Context, opts *WatchOptions) (<-chan SecretChangeEvent, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -48,93 +49,103 @@ func (c *Client) Watch(ctx context.Context, opts *WatchOptions) (<-chan SecretCh
 	if c.closed {
 		return nil, ErrClientClosed
 	}
-
-	if opts == nil {
-		opts = &WatchOptions{}
+	if c.watcher != nil {
+		c.watcher.cancel()
 	}
+	var options WatchOptions
+	if opts != nil {
+		options = *opts
+		options.Paths = slices.Clone(opts.Paths)
+	}
+	return c.startWatcherLocked(ctx, options).changes, nil
+}
 
-	if opts.RefreshInterval == 0 {
+func (c *Client) startWatcherLocked(ctx context.Context, opts WatchOptions) *secretWatcher {
+	if opts.RefreshInterval <= 0 {
 		opts.RefreshInterval = c.config.Cache.RefreshInterval
 	}
-
+	ctx, cancel := context.WithCancel(ctx)
 	w := &secretWatcher{
 		client:  c,
 		options: opts,
 		changes: make(chan SecretChangeEvent, 100),
-		stopCh:  make(chan struct{}),
+		done:    ctx.Done(),
+		cancel:  cancel,
 	}
-
 	c.watcher = w
-
-	w.wg.Add(1)
-	go w.run(ctx)
-
-	return w.changes, nil
+	w.wg.Go(func() {
+		defer cancel()
+		w.run(ctx)
+		c.mu.Lock()
+		if c.watcher == w {
+			c.watcher = nil
+		}
+		close(w.changes)
+		c.mu.Unlock()
+	})
+	return w
 }
 
 // RegisterCallback registers a callback for secret changes on specific paths.
 // The provided context is used when starting the watcher (if not already running).
-// The callback is called synchronously when a change is detected.
+// Callbacks run synchronously. Use a separate goroutine to call Close or StopWatching.
 func (c *Client) RegisterCallback(ctx context.Context, paths []string, callback func(SecretChangeEvent)) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-
-	if c.watcher == nil {
-		// Start a watcher if not already running
-		_, _ = c.Watch(ctx, &WatchOptions{
-			Paths: paths,
-		})
+	if c.closed || callback == nil {
+		return
 	}
-
-	c.watcher.mu.Lock()
-	c.watcher.callbacks = append(c.watcher.callbacks, callback)
-
-	// Add new paths to watch
-	existingPaths := make(map[string]bool)
-	for _, p := range c.watcher.options.Paths {
-		existingPaths[p] = true
-	}
-	for _, p := range paths {
-		if !existingPaths[p] {
-			c.watcher.options.Paths = append(c.watcher.options.Paths, p)
+	w := c.watcher
+	if w != nil {
+		// Cancellation can precede the worker clearing c.watcher.
+		select {
+		case <-w.done:
+			w = nil
+		default:
 		}
 	}
-	c.watcher.mu.Unlock()
-}
-
-// StopWatching stops watching all secrets.
-func (c *Client) StopWatching() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	if c.watcher != nil {
-		c.watcher.stop()
-		c.watcher = nil
+	if w == nil {
+		w = c.startWatcherLocked(ctx, WatchOptions{})
+	}
+	w.callbacks = append(w.callbacks, callback)
+	for _, path := range paths {
+		if !slices.Contains(w.options.Paths, path) {
+			w.options.Paths = append(w.options.Paths, path)
+		}
 	}
 }
 
-// run is the main watch loop.
-func (w *secretWatcher) run(ctx context.Context) {
-	defer w.wg.Done()
-	defer close(w.changes)
+// StopWatching cancels the current watcher and waits for it to finish.
+func (c *Client) StopWatching() {
+	c.mu.Lock()
+	w := c.watcher
+	c.watcher = nil
+	c.mu.Unlock()
+	if w != nil {
+		w.stop()
+	}
+}
 
+func (w *secretWatcher) run(ctx context.Context) {
 	ticker := time.NewTicker(w.options.RefreshInterval)
 	defer ticker.Stop()
 
-	// Store initial values
+	w.client.mu.RLock()
+	paths := slices.Clone(w.options.Paths)
+	w.client.mu.RUnlock()
 	values := make(map[string]string)
-	for _, path := range w.options.Paths {
+	for _, path := range paths {
+		if ctx.Err() != nil {
+			return
+		}
 		value, err := w.client.Get(ctx, path)
 		if err == nil {
 			values[path] = value
 		}
 	}
-
 	for {
 		select {
 		case <-ctx.Done():
-			return
-		case <-w.stopCh:
 			return
 		case <-ticker.C:
 			w.checkForChanges(ctx, values)
@@ -144,14 +155,15 @@ func (w *secretWatcher) run(ctx context.Context) {
 
 // checkForChanges checks all watched paths for changes.
 func (w *secretWatcher) checkForChanges(ctx context.Context, values map[string]string) {
-	w.mu.Lock()
-	paths := make([]string, len(w.options.Paths))
-	copy(paths, w.options.Paths)
-	callbacks := make([]func(SecretChangeEvent), len(w.callbacks))
-	copy(callbacks, w.callbacks)
-	w.mu.Unlock()
+	w.client.mu.RLock()
+	paths := slices.Clone(w.options.Paths)
+	callbacks := slices.Clone(w.callbacks)
+	w.client.mu.RUnlock()
 
 	for _, path := range paths {
+		if ctx.Err() != nil {
+			return
+		}
 		// Invalidate cache to get fresh value
 		w.client.InvalidateCache(path)
 
@@ -199,16 +211,7 @@ func (w *secretWatcher) checkForChanges(ctx context.Context, values map[string]s
 	}
 }
 
-// stop stops the watcher.
 func (w *secretWatcher) stop() {
-	w.mu.Lock()
-	if w.stopped {
-		w.mu.Unlock()
-		return
-	}
-	w.stopped = true
-	w.mu.Unlock()
-
-	close(w.stopCh)
+	w.cancel()
 	w.wg.Wait()
 }

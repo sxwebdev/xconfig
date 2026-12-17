@@ -22,11 +22,24 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
-          go-version: '1.27.3'
+          go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
+      - run: make fmt-check
       - run: go test -race -count=1 tools/release.go tools/release_test.go
       - run: go test -race -count=1 tools/dev.go tools/dev_test.go
       - run: go run tools/dev.go check
+
+  vuln:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: '**/go.sum'
+      - run: make vuln
 
   lint:
     runs-on: ubuntu-latest
@@ -50,7 +63,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
-          go-version: '1.27.3'
+          go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
       # Submodules require the core of their own unreleased version, which
       # resolves only through the workspace.
@@ -61,7 +74,7 @@ jobs:
           working-directory: ${{ matrix.module }}
 
   release-snapshot:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,7 +82,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
-          go-version: '1.27.3'
+          go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
       - run: go run tools/release.go
       - uses: goreleaser/goreleaser-action@v7
@@ -77,21 +90,23 @@ jobs:
           version: v2.19.0
           install-only: true
       - run: goreleaser check
+      # Use the same macOS runner for the Keychain scan and the CLI build.
+      - name: Scan workspace for vulnerabilities on macOS
+        run: make vuln
       - run: go run tools/dev.go check
       - run: go run tools/dev.go verify-install
       - name: Build all targets
-        shell: bash
-        run: |
-          # The nested module tags (cli/urfavecli/v0.1.1, ...) are not semver, and
-          # GoReleaser may pick one of them: the snapshot version needs the root tag.
-          root_tag="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
-          if [[ -n "$root_tag" ]]; then export GORELEASER_CURRENT_TAG="$root_tag"; fi
-          goreleaser release --snapshot --clean --parallelism 2
+        run: make release-snapshot
       - name: Generate the Homebrew formula from the snapshot
         run: |
-          version="$(ls .artifacts/release/*_darwin_arm64.tar.gz | sed -E 's|.*_([^_]+)_darwin_arm64.tar.gz|\1|')"
-          .github/homebrew/formula.sh "v$version" .artifacts/release/checksums.txt https://example.invalid > .artifacts/release/xconfig.rb
+          tag="$(go run tools/release.go)"
+          .github/homebrew/formula.sh "$tag" .artifacts/release/checksums.txt https://example.invalid > .artifacts/release/xconfig.rb
           ruby -c .artifacts/release/xconfig.rb
+          if [[ "$tag" == v0.7.0 ]]; then
+            grep -Fx '  revision 1' .artifacts/release/xconfig.rb
+          else
+            ! grep -E '^  revision |@REVISION@' .artifacts/release/xconfig.rb
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: release-snapshot

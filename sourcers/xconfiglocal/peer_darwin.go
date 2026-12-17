@@ -13,6 +13,7 @@ func peerPID(fd int) int {
 	}
 	return pid
 }
+
 func parentPID(pid int) int {
 	k, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
 	if err != nil || int(k.Proc.P_pid) != pid {

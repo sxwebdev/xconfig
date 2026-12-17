@@ -24,13 +24,13 @@ var (
 
 // LookupString performs a lookup into a value, using a string. Same as `Lookup`
 // but using a string with the keys separated by `.`
-func LookupString(i interface{}, path string) (reflect.Value, error) {
+func LookupString(i any, path string) (reflect.Value, error) {
 	return Lookup(i, strings.Split(path, SplitToken)...)
 }
 
 // LookupStringI is the same as LookupString, but the path is not case
 // sensitive.
-func LookupStringI(i interface{}, path string) (reflect.Value, error) {
+func LookupStringI(i any, path string) (reflect.Value, error) {
 	return LookupI(i, strings.Split(path, SplitToken)...)
 }
 
@@ -39,16 +39,16 @@ func LookupStringI(i interface{}, path string) (reflect.Value, error) {
 // to access a specific index. If one key owns to a slice and an index is not
 // specificied the rest of the path will be apllied to evaley value of the
 // slice, and the value will be merged into a slice.
-func Lookup(i interface{}, path ...string) (reflect.Value, error) {
+func Lookup(i any, path ...string) (reflect.Value, error) {
 	return lookup(i, false, path...)
 }
 
 // LookupI is the same as Lookup, but the path keys are not case sensitive.
-func LookupI(i interface{}, path ...string) (reflect.Value, error) {
+func LookupI(i any, path ...string) (reflect.Value, error) {
 	return lookup(i, true, path...)
 }
 
-func lookup(i interface{}, caseInsensitive bool, path ...string) (reflect.Value, error) {
+func lookup(i any, caseInsensitive bool, path ...string) (reflect.Value, error) {
 	value := reflect.ValueOf(i)
 	var parent reflect.Value
 	var err error
@@ -93,9 +93,9 @@ func getValueByName(v reflect.Value, key string, caseInsensitive bool) (reflect.
 			// We don't use FieldByNameFunc, since it returns zero value if the
 			// match func matches multiple fields. Iterate here and return the
 			// first matching field.
-			for i := 0; i < v.NumField(); i++ {
-				if strings.EqualFold(v.Type().Field(i).Name, key) {
-					value = v.Field(i)
+			for ft, field := range v.Fields() {
+				if strings.EqualFold(ft.Name, key) {
+					value = field
 					break
 				}
 			}
@@ -109,8 +109,7 @@ func getValueByName(v reflect.Value, key string, caseInsensitive bool) (reflect.
 			iter := v.MapRange()
 			for iter.Next() {
 				if strings.EqualFold(key, iter.Key().String()) {
-					kValue.SetString(iter.Key().String())
-					value = v.MapIndex(kValue)
+					value = iter.Value()
 					break
 				}
 			}
@@ -157,7 +156,7 @@ func aggreateAggregableValue(v reflect.Value, path []string) (reflect.Value, err
 	}
 
 	index := indexFunction(v)
-	for i := 0; i < l; i++ {
+	for i := range l {
 		value, err := Lookup(index(i).Interface(), path...)
 		if err != nil {
 			return reflect.Value{}, err
@@ -198,7 +197,7 @@ func mergeValue(values []reflect.Value) reflect.Value {
 	}
 
 	value := reflect.MakeSlice(reflect.SliceOf(t), 0, 0)
-	for i := 0; i < l; i++ {
+	for i := range l {
 		if !values[i].IsValid() {
 			continue
 		}
@@ -217,7 +216,7 @@ func removeZeroValues(values []reflect.Value) []reflect.Value {
 	l := len(values)
 
 	var v []reflect.Value
-	for i := 0; i < l; i++ {
+	for i := range l {
 		if values[i].IsValid() {
 			v = append(v, values[i])
 		}

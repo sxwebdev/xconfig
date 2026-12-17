@@ -1,13 +1,13 @@
 package integration_test
 
 import (
-	"encoding/json"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/sxwebdev/xconfig"
+	"github.com/sxwebdev/xconfig/decoders/xconfigjson"
 	"github.com/sxwebdev/xconfig/decoders/xconfigyaml"
 	"github.com/sxwebdev/xconfig/internal/testutil"
 	"github.com/sxwebdev/xconfig/plugins/loader"
@@ -123,7 +123,7 @@ func TestMapDefaultsWithJSON(t *testing.T) {
 }`
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		"json": json.Unmarshal,
+		"json": xconfigjson.New().Unmarshal,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +140,8 @@ func TestMapDefaultsWithJSON(t *testing.T) {
 
 	cfg := &TestConfig{}
 
-	_, err = xconfig.Load(cfg,
+	_, err = xconfig.Load(
+		cfg,
 		xconfig.WithDisallowUnknownFields(),
 		xconfig.WithEnvPrefix(envPrefix),
 		xconfig.WithLoader(l),
@@ -324,7 +325,8 @@ indexers:
 
 	cfg := &TestConfig{}
 
-	_, err = xconfig.Load(cfg,
+	_, err = xconfig.Load(
+		cfg,
 		xconfig.WithDisallowUnknownFields(),
 		xconfig.WithEnvPrefix(envPrefix),
 		xconfig.WithLoader(l),

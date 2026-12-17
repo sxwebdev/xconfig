@@ -1,7 +1,7 @@
 # xConfig
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/sxwebdev/xconfig.svg)](https://pkg.go.dev/github.com/sxwebdev/xconfig)
-[![Go Version](https://img.shields.io/badge/go-1.26-blue)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/go-1.27-blue)](https://go.dev/)
 [![Go Report Card](https://goreportcard.com/badge/github.com/sxwebdev/xconfig)](https://goreportcard.com/report/github.com/sxwebdev/xconfig)
 [![License](https://img.shields.io/github/license/sxwebdev/xconfig)](LICENSE)
 
@@ -40,6 +40,8 @@ Try this request with the [local profile workflow](skills/xconfig/references/loc
 > only. Prepare the development command and tell me which keys to enter privately.
 
 ## Installation
+
+All modules require Go 1.27.0 or later. The development workspace and CI use Go 1.27.5.
 
 ```bash
 go get github.com/sxwebdev/xconfig
@@ -118,13 +120,18 @@ _, err := xconfig.Load(cfg)
 
 ### Loading from Configuration Files
 
-xConfig supports multiple configuration file formats through decoders:
+xConfig supports multiple configuration file formats through decoders.
+
+Starting with v0.7.0, `xconfigjson` uses `encoding/json/v2`. Match the spelling
+and case of your JSON keys to the struct tags. The decoder rejects duplicate
+keys and invalid UTF-8. An explicit `null` resets a scalar to its zero value.
+Use base64 strings for byte arrays and the exact number of elements for other
+fixed-length arrays. Numeric `time.Duration` values still use nanoseconds.
 
 ```go
 import (
-    "encoding/json"
-
     "github.com/sxwebdev/xconfig"
+    "github.com/sxwebdev/xconfig/decoders/xconfigjson"
     "github.com/sxwebdev/xconfig/plugins/loader"
     "github.com/sxwebdev/xconfig/decoders/xconfigyaml"
     "github.com/sxwebdev/xconfig/decoders/xconfigdotenv"
@@ -141,7 +148,7 @@ cfg := &Config{}
 
 // Create loader with JSON decoder
 l, err := loader.NewLoader(map[string]loader.Unmarshal{
-    "json": json.Unmarshal,
+    "json": xconfigjson.New().Unmarshal,
     "yaml": xconfigyaml.New().Unmarshal,
     "env":  xconfigdotenv.New().Unmarshal,
 })
@@ -723,6 +730,14 @@ absent case is represented by `nil`.
 ## Examples
 
 See the [examples](https://github.com/sxwebdev/xconfig/tree/master/examples) directory for more complete examples.
+
+## Development
+
+Run `make fmt` to format Go code across the repository. CI runs
+`make fmt-check` to report unformatted files and `make vuln` to check for
+known vulnerabilities on Linux and macOS. Both tools are pinned in
+[`dev/tools/go.mod`](dev/tools/go.mod). See the [development guide](docs/release.md#development)
+for setup and upgrades.
 
 ## License
 

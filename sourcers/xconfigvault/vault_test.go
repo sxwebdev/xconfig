@@ -1,7 +1,6 @@
 package xconfigvault
 
 import (
-	"context"
 	"testing"
 	"time"
 )
@@ -320,14 +319,14 @@ func TestAuthMethodNames(t *testing.T) {
 
 func TestNewClientValidation(t *testing.T) {
 	t.Run("nil config", func(t *testing.T) {
-		_, err := New(context.Background(), nil)
+		_, err := New(t.Context(), nil)
 		if err == nil {
-			t.Error("New(context.Background(), nil) should return error")
+			t.Error("New(t.Context(), nil) should return error")
 		}
 	})
 
 	t.Run("missing address", func(t *testing.T) {
-		_, err := New(context.Background(), &Config{
+		_, err := New(t.Context(), &Config{
 			Auth: WithToken("token"),
 		})
 		if err == nil {
@@ -336,11 +335,22 @@ func TestNewClientValidation(t *testing.T) {
 	})
 
 	t.Run("missing auth", func(t *testing.T) {
-		_, err := New(context.Background(), &Config{
+		_, err := New(t.Context(), &Config{
 			Address: "http://localhost:8200",
 		})
 		if err == nil {
 			t.Error("New() without auth should return error")
 		}
 	})
+}
+
+func TestPartialConfigTickerDefaults(t *testing.T) {
+	cfg := Config{Cache: &CacheConfig{Enabled: false}, Renew: &RenewConfig{Fraction: 0.6}}
+	cfg.defaults()
+	if cfg.Cache.RefreshInterval != DefaultCacheConfig().RefreshInterval || cfg.Cache.Enabled {
+		t.Fatal("expected a safe refresh interval with caching still disabled")
+	}
+	if cfg.Renew.CheckInterval != DefaultRenewConfig().CheckInterval || cfg.Renew.Fraction != 0.6 {
+		t.Fatal("expected a safe check interval and the configured renewal fraction")
+	}
 }

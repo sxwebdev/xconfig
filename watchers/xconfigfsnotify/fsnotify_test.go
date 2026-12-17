@@ -1,8 +1,7 @@
-package xconfigfsnotify_test
+package xconfigfsnotify
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -10,8 +9,8 @@ import (
 	"time"
 
 	"github.com/sxwebdev/xconfig"
+	"github.com/sxwebdev/xconfig/internal/testutil"
 	"github.com/sxwebdev/xconfig/plugins/loader"
-	"github.com/sxwebdev/xconfig/watchers/xconfigfsnotify"
 )
 
 const eventTimeout = 5 * time.Second
@@ -33,24 +32,37 @@ func replaceFile(path, content string) error {
 	return os.Rename(tmp, path)
 }
 
-// startWatch runs Watch until the test ends and returns a channel receiving a
-// value per notification. fsnotify has no readiness signal, so it gives the
-// watcher a moment to register before the test changes files.
-func startWatch(t *testing.T, w *xconfigfsnotify.Watcher, paths ...string) <-chan struct{} {
+// startWatch waits for directory registration before the test changes files.
+func startWatch(t *testing.T, w *Watcher, paths ...string) <-chan struct{} {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	notified := make(chan struct{}, 64)
-	done := make(chan error, 1)
+	ready := make(chan struct{})
+	done := make(chan struct{})
+	var watchErr error
 	go func() {
-		done <- w.Watch(ctx, paths, func() { notified <- struct{}{} })
+		defer close(done)
+		watchErr = w.watch(ctx, paths, func() {
+			select {
+			case notified <- struct{}{}:
+			case <-ctx.Done():
+			}
+		}, ready)
 	}()
 	t.Cleanup(func() {
 		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("Watch() error = %v", err)
+		<-done
+		if watchErr != nil {
+			t.Errorf("Watch() error = %v", watchErr)
 		}
 	})
-	time.Sleep(50 * time.Millisecond)
+	select {
+	case <-ready:
+	case <-done:
+		t.Fatal("watcher stopped before registration")
+	case <-time.After(eventTimeout):
+		t.Fatal("watcher did not finish registration")
+	}
 	return notified
 }
 
@@ -68,7 +80,7 @@ func TestWatchNotifiesOnWrite(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "config.json")
 	writeFile(t, path, `{}`)
-	notified := startWatch(t, xconfigfsnotify.New(xconfigfsnotify.WithDelay(0)), path)
+	notified := startWatch(t, New(WithDelay(0)), path)
 
 	writeFile(t, path, `{"host":"b"}`)
 	waitNotified(t, notified)
@@ -77,23 +89,19 @@ func TestWatchNotifiesOnWrite(t *testing.T) {
 func TestWatchNotifiesOnRenameOver(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
-	path := filepath.Join(dir, "config.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	writeFile(t, path, `{}`)
-	notified := startWatch(t, xconfigfsnotify.New(xconfigfsnotify.WithDelay(0)), path)
-
-	// Editors save by writing a temporary file and renaming it over the
-	// original, which ends a watch on the original file.
-	for range 2 {
-		tmp := filepath.Join(dir, ".config.json.tmp")
-		writeFile(t, tmp, `{"host":"b"}`)
+	// Stage outside the watched directory so creating the temporary file
+	// cannot satisfy the assertion before the rename. Use the normal burst
+	// delay to group removal and creation events from the same replacement.
+	tmp := filepath.Join(t.TempDir(), "replacement")
+	notified := startWatch(t, New(), path)
+	for _, contents := range []string{`{"host":"b"}`, `{"host":"c"}`} {
+		writeFile(t, tmp, contents)
 		if err := os.Rename(tmp, path); err != nil {
 			t.Fatalf("Rename() error = %v", err)
 		}
 		waitNotified(t, notified)
-		for len(notified) > 0 {
-			<-notified
-		}
 	}
 }
 
@@ -116,7 +124,7 @@ func TestWatchNotifiesOnSymlinkSwap(t *testing.T) {
 	if err := os.Symlink(filepath.Join("..data", "config.json"), path); err != nil {
 		t.Fatalf("Symlink() error = %v", err)
 	}
-	notified := startWatch(t, xconfigfsnotify.New(xconfigfsnotify.WithDelay(0)), path)
+	notified := startWatch(t, New(WithDelay(0)), path)
 
 	if err := os.Symlink("v2", filepath.Join(dir, "..data_tmp")); err != nil {
 		t.Fatalf("Symlink() error = %v", err)
@@ -145,7 +153,7 @@ func TestWatchFollowsSymlinkTarget(t *testing.T) {
 	if err := os.Symlink(target, path); err != nil {
 		t.Fatalf("Symlink() error = %v", err)
 	}
-	notified := startWatch(t, xconfigfsnotify.New(xconfigfsnotify.WithDelay(0)), path)
+	notified := startWatch(t, New(WithDelay(0)), path)
 
 	writeFile(t, target, `{"host":"b"}`)
 	waitNotified(t, notified)
@@ -156,7 +164,7 @@ func TestWatchNotifiesOncePerBurst(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "config.json")
 	writeFile(t, path, `{}`)
-	notified := startWatch(t, xconfigfsnotify.New(xconfigfsnotify.WithDelay(300*time.Millisecond)), path)
+	notified := startWatch(t, New(WithDelay(300*time.Millisecond)), path)
 
 	for range 10 {
 		writeFile(t, path, `{"host":"b"}`)
@@ -177,7 +185,7 @@ func TestWatchIgnoresWritesToOtherFiles(t *testing.T) {
 	writeFile(t, path, `{}`)
 	neighbour := filepath.Join(dir, "app.log")
 	writeFile(t, neighbour, "")
-	notified := startWatch(t, xconfigfsnotify.New(xconfigfsnotify.WithDelay(0)), path)
+	notified := startWatch(t, New(WithDelay(0)), path)
 
 	for range 5 {
 		writeFile(t, neighbour, "line\n")
@@ -196,7 +204,7 @@ func TestWatchNotifiesDuringSteadyEvents(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "config.json")
 	writeFile(t, path, `{}`)
-	notified := startWatch(t, xconfigfsnotify.New(xconfigfsnotify.WithDelay(100*time.Millisecond)), path)
+	notified := startWatch(t, New(WithDelay(100*time.Millisecond)), path)
 
 	// Events keep arriving for far longer than the delay; the notification
 	// must still come while they do.
@@ -220,7 +228,7 @@ func TestWatchSkipsMissingDirectory(t *testing.T) {
 	dir := t.TempDir()
 	present := filepath.Join(dir, "config.json")
 	writeFile(t, present, `{}`)
-	notified := startWatch(t, xconfigfsnotify.New(xconfigfsnotify.WithDelay(0)),
+	notified := startWatch(t, New(WithDelay(0)),
 		filepath.Join(dir, "missing", "config.json"), present)
 
 	writeFile(t, present, `{"host":"b"}`)
@@ -236,7 +244,7 @@ func TestLoadAppliesFileChangeOnEvent(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "config.json")
 	writeFile(t, path, `{"host":"a"}`)
-	l, err := loader.NewLoader(map[string]loader.Unmarshal{"json": json.Unmarshal})
+	l, err := loader.NewLoader(map[string]loader.Unmarshal{"json": testutil.UnmarshalJSON})
 	if err != nil {
 		t.Fatalf("NewLoader() error = %v", err)
 	}
@@ -245,11 +253,12 @@ func TestLoadAppliesFileChangeOnEvent(t *testing.T) {
 	}
 
 	var conf serverConfig
-	xc, err := xconfig.Load(&conf,
+	xc, err := xconfig.Load(
+		&conf,
 		xconfig.WithLoader(l),
 		xconfig.WithSkipEnv(),
 		xconfig.WithSkipFlags(),
-		xconfig.WithFileWatcher(xconfigfsnotify.New()),
+		xconfig.WithFileWatcher(New()),
 	)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)

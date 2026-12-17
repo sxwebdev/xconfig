@@ -90,8 +90,8 @@ func gitProject(raw string) (string, string, error) {
 			return "", "", errGit
 		}
 	}
-	if i := strings.LastIndexByte(path, '/'); i >= 0 {
-		return host + "/" + path[:i], path[i+1:], nil
+	if parents, app, ok := strings.CutLast(path, "/"); ok {
+		return host + "/" + parents, app, nil
 	}
 	return host, path, nil
 }

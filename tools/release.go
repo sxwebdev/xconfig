@@ -5,7 +5,8 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
@@ -17,7 +18,10 @@ import (
 	"time"
 )
 
-const modulePrefix = "github.com/sxwebdev/xconfig"
+const (
+	modulePrefix      = "github.com/sxwebdev/xconfig"
+	integrationModule = "tests/integration"
+)
 
 var (
 	releaseModules = []string{
@@ -68,7 +72,9 @@ func prepareRelease(ctx context.Context, dir, requested string) (string, string,
 	if err != nil {
 		return "", "", err
 	}
-	for _, module := range releaseModules {
+	// Integration tests use local replacements but their requirements must
+	// still track this release. Only published modules receive tags.
+	for _, module := range append(releaseModules, integrationModule) {
 		path := filepath.Join(dir, module)
 		data, err := command(ctx, path, "go", "mod", "edit", "-json")
 		if err != nil {
@@ -77,7 +83,7 @@ func prepareRelease(ctx context.Context, dir, requested string) (string, string,
 		var manifest struct {
 			Module  struct{ Path string }
 			Require []struct{ Path, Version string }
-			Replace []json.RawMessage
+			Replace []jsontext.Value
 		}
 		if err := json.Unmarshal([]byte(data), &manifest); err != nil {
 			return "", "", err
@@ -86,8 +92,8 @@ func prepareRelease(ctx context.Context, dir, requested string) (string, string,
 		if module != "." {
 			name += "/" + module
 		}
-		if manifest.Module.Path != name || len(manifest.Replace) != 0 {
-			return "", "", fmt.Errorf("invalid published manifest: %s", module)
+		if manifest.Module.Path != name || (module != integrationModule && len(manifest.Replace) != 0) {
+			return "", "", fmt.Errorf("invalid module manifest: %s", module)
 		}
 		for _, dep := range manifest.Require {
 			if dep.Path == modulePrefix || strings.HasPrefix(dep.Path, modulePrefix+"/") {
@@ -95,6 +101,9 @@ func prepareRelease(ctx context.Context, dir, requested string) (string, string,
 					return "", "", fmt.Errorf("%s requires %s %s; release requires %s", module, dep.Path, dep.Version, version)
 				}
 			}
+		}
+		if module == integrationModule {
+			continue
 		}
 		if _, err := os.Stat(filepath.Join(path, "LICENSE")); err != nil {
 			return "", "", err
@@ -155,7 +164,7 @@ func pushReleaseTags(ctx context.Context, dir, version string) error {
 		return err
 	}
 	refs := map[string]string{}
-	for _, line := range strings.Split(remote, "\n") {
+	for line := range strings.SplitSeq(remote, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) == 2 {
 			refs[fields[1]] = fields[0]
@@ -181,8 +190,7 @@ func pushReleaseTags(ctx context.Context, dir, version string) error {
 				return fmt.Errorf("local tag %s points to another commit", tag)
 			}
 		} else {
-			var exit *exec.ExitError
-			if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
 				return err
 			}
 		}

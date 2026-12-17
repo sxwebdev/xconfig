@@ -50,11 +50,7 @@ func walkStruct(prefix string, rs reflect.Value) ([]Field, error) {
 func walkStructWithParentTags(prefix string, rs reflect.Value, parentTags reflect.StructTag) ([]Field, error) {
 	fields := []Field{}
 
-	ts := rs.Type()
-	for i := range rs.NumField() {
-		fv := rs.Field(i)
-		ft := ts.Field(i)
-
+	for ft, fv := range rs.Fields() {
 		// skip if field is not exported
 		if !ft.IsExported() {
 			continue
@@ -204,7 +200,7 @@ func walkStructWithParentTags(prefix string, rs reflect.Value, parentTags reflec
 				slicePrefix = slicePrefix + "." + ft.Name
 			}
 
-			for i := 0; i < fv.Len(); i++ {
+			for i := range fv.Len() {
 				elemVal := fv.Index(i)
 				if elemVal.Kind() == reflect.Pointer {
 					if elemVal.IsNil() {

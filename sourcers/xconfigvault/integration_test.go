@@ -5,7 +5,7 @@ package xconfigvault_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"os"
@@ -38,7 +38,7 @@ func vaultPut(t *testing.T, mount, path string, data map[string]string) {
 	body, _ := json.Marshal(payload)
 
 	url := fmt.Sprintf("%s/v1/%s/data/%s", vaultAddr(), mount, path)
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("create request: %v", err)
 	}
@@ -65,7 +65,7 @@ func vaultCreateToken(t *testing.T, ttl string, policies []string) string {
 	body, _ := json.Marshal(payload)
 
 	url := fmt.Sprintf("%s/v1/auth/token/create", vaultAddr())
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("create request: %v", err)
 	}
@@ -83,7 +83,7 @@ func vaultCreateToken(t *testing.T, ttl string, policies []string) string {
 			ClientToken string `json:"client_token"`
 		} `json:"auth"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := json.UnmarshalRead(resp.Body, &result); err != nil {
 		t.Fatalf("decode token response: %v", err)
 	}
 	return result.Auth.ClientToken
@@ -96,7 +96,7 @@ func vaultRevokeToken(t *testing.T, token string) {
 	body, _ := json.Marshal(payload)
 
 	url := fmt.Sprintf("%s/v1/auth/token/revoke", vaultAddr())
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("create request: %v", err)
 	}
@@ -117,7 +117,7 @@ func vaultCreatePolicy(t *testing.T, name, rules string) {
 	body, _ := json.Marshal(payload)
 
 	url := fmt.Sprintf("%s/v1/sys/policies/acl/%s", vaultAddr(), name)
-	req, err := http.NewRequest(http.MethodPut, url, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, url, bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("create request: %v", err)
 	}
@@ -154,7 +154,7 @@ func newTestClient(t *testing.T, opts ...func(*xconfigvault.Config)) *xconfigvau
 	for _, opt := range opts {
 		opt(cfg)
 	}
-	client, err := xconfigvault.New(context.Background(), cfg)
+	client, err := xconfigvault.New(t.Context(), cfg)
 	if err != nil {
 		t.Fatalf("create vault client: %v", err)
 	}
@@ -193,7 +193,7 @@ func TestBatchLoading(t *testing.T) {
 	client := newTestClient(t)
 
 	var cfg Config
-	_, err := xconfig.Load(&cfg, xconfig.WithSkipFlags(), xconfig.WithPlugins(client.Plugin(context.Background())))
+	_, err := xconfig.Load(&cfg, xconfig.WithSkipFlags(), xconfig.WithPlugins(client.Plugin(t.Context())))
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -284,7 +284,7 @@ func TestSecretRotation(t *testing.T) {
 
 	client := newTestClient(t)
 	var cfg Config
-	xc, err := xconfig.Load(&cfg, xconfig.WithSkipFlags(), xconfig.WithPlugins(client.Plugin(context.Background())))
+	xc, err := xconfig.Load(&cfg, xconfig.WithSkipFlags(), xconfig.WithPlugins(client.Plugin(t.Context())))
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -357,7 +357,7 @@ func TestAutoRetry(t *testing.T) {
 	vaultPut(t, "secret", "test/retry", map[string]string{"VAL": "ok"})
 
 	// First read works fine.
-	val, err := client.Get(context.Background(), "secret/test/retry#VAL")
+	val, err := client.Get(t.Context(), "secret/test/retry#VAL")
 	if err != nil {
 		t.Fatalf("initial get: %v", err)
 	}
@@ -415,7 +415,7 @@ func TestMetricsCallback(t *testing.T) {
 	})
 
 	var cfg Config
-	_, err := xconfig.Load(&cfg, xconfig.WithSkipFlags(), xconfig.WithPlugins(client.Plugin(context.Background())))
+	_, err := xconfig.Load(&cfg, xconfig.WithSkipFlags(), xconfig.WithPlugins(client.Plugin(t.Context())))
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -451,7 +451,7 @@ func TestVaultPriority(t *testing.T) {
 	client := newTestClient(t)
 
 	var cfg Config
-	_, err := xconfig.Load(&cfg, xconfig.WithSkipFlags(), xconfig.WithPlugins(client.Plugin(context.Background())))
+	_, err := xconfig.Load(&cfg, xconfig.WithSkipFlags(), xconfig.WithPlugins(client.Plugin(t.Context())))
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -479,7 +479,7 @@ func TestFullIntegration(t *testing.T) {
 	client := newTestClient(t)
 
 	var cfg AppConfig
-	xc, err := xconfig.Load(&cfg, xconfig.WithSkipFlags(), xconfig.WithPlugins(client.Plugin(context.Background())))
+	xc, err := xconfig.Load(&cfg, xconfig.WithSkipFlags(), xconfig.WithPlugins(client.Plugin(t.Context())))
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -541,5 +541,41 @@ func TestFullIntegration(t *testing.T) {
 	}
 	for _, c := range result.Changes {
 		t.Logf("change: %s", c.FieldName)
+	}
+}
+
+func TestWatchVaultChanges(t *testing.T) {
+	const path = "secret/test/watcher#VERSION"
+	client := newTestClient(t, func(cfg *xconfigvault.Config) {
+		cfg.Cache = xconfigvault.DefaultCacheConfig()
+		cfg.Cache.RefreshInterval = 50 * time.Millisecond
+	})
+	vaultPut(t, "secret", "test/watcher", map[string]string{"VERSION": "initial"})
+	events := make(chan xconfigvault.SecretChangeEvent, 1)
+	client.RegisterCallback(t.Context(), []string{path}, func(event xconfigvault.SecretChangeEvent) {
+		select {
+		case events <- event:
+		default:
+		}
+	})
+	defer client.StopWatching()
+
+	// The initial read is asynchronous. Keep rotating until the watcher has
+	// observed two versions, regardless of how quickly it started.
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	timeout := time.After(5 * time.Second)
+	for version := 1; ; version++ {
+		select {
+		case event := <-events:
+			if event.Path != path || event.Key != "VERSION" {
+				t.Fatalf("unexpected change event: %+v", event)
+			}
+			return
+		case <-ticker.C:
+			vaultPut(t, "secret", "test/watcher", map[string]string{"VERSION": fmt.Sprint(version)})
+		case <-timeout:
+			t.Fatal("no change notification after secret rotation")
+		}
 	}
 }

@@ -73,7 +73,7 @@ func workspace() error {
 		return err
 	}
 	var b strings.Builder
-	b.WriteString("go 1.26.0\n\nuse (\n")
+	b.WriteString("go 1.27.0\n\ntoolchain go1.27.5\n\nuse (\n")
 	for _, module := range modules {
 		fmt.Fprintf(&b, "\t./%s\n", module)
 	}
@@ -147,6 +147,7 @@ func run(ctx context.Context, dir string, env []string, args ...string) error {
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	return cmd.Run()
 }
+
 func fileURL(path string) string {
 	path = filepath.ToSlash(path)
 	if !strings.HasPrefix(path, "/") {

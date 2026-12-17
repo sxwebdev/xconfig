@@ -31,20 +31,24 @@ func secretTool(ctx context.Context, op, id string, key []byte) ([]byte, error) 
 	}
 	return b, nil
 }
+
 func (systemRing) authorize(ctx context.Context, scope string) error {
 	if exec.CommandContext(ctx, "/usr/bin/zenity", "--question", "--text=Unlock xconfig profile "+scope+"?").Run() != nil {
 		return ErrAccessDenied
 	}
 	return nil
 }
+
 func (systemRing) add(ctx context.Context, id string, key []byte) error {
 	_, err := secretTool(ctx, "store", id, key)
 	return err
 }
+
 func (systemRing) remove(ctx context.Context, id string) error {
 	_, err := secretTool(ctx, "clear", id, nil)
 	return err
 }
+
 func (systemRing) load(ctx context.Context, id string) ([]byte, error) {
 	return secretTool(ctx, "lookup", id, nil)
 }

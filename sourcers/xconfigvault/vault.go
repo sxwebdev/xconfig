@@ -152,22 +152,21 @@ func (c *Client) emitEvent(typ EventType, err error) {
 // Close gracefully shuts down the client, stopping all background workers.
 func (c *Client) Close() error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-
 	if c.closed {
+		c.mu.Unlock()
 		return nil
 	}
-
 	c.closed = true
+	w := c.watcher
+	c.watcher = nil
+	c.mu.Unlock()
 
-	// Stop token renewal
+	// Workers can take c.mu while finishing a request.
+	if w != nil {
+		w.stop()
+	}
 	if c.renewer != nil {
 		c.renewer.stop()
-	}
-
-	// Stop watcher
-	if c.watcher != nil {
-		c.watcher.stop()
 	}
 
 	// Clear cache

@@ -39,6 +39,7 @@ func TestInteractiveKeychain(t *testing.T) {
 		return nil
 	}))
 }
+
 func TestInteractiveChild(t *testing.T) {
 	profile := os.Getenv("XCONFIG_TEST_PROFILE")
 	if profile == "" {

@@ -172,7 +172,7 @@ func cloneValue(src reflect.Value, seen map[cloneVisit]reflect.Value, interned b
 	case reflect.Struct:
 		interned = interned || isOpaqueStruct(src.Type())
 		dst := reflect.New(src.Type()).Elem()
-		for i := 0; i < src.NumField(); i++ {
+		for i := range src.NumField() {
 			fieldType := src.Type().Field(i)
 			srcField := accessibleValue(src.Field(i))
 			dstField := accessibleValue(dst.Field(i))
@@ -194,7 +194,7 @@ func cloneValue(src reflect.Value, seen map[cloneVisit]reflect.Value, interned b
 		}
 		dst := reflect.MakeSlice(src.Type(), src.Len(), src.Len())
 		seen[key] = dst
-		for i := 0; i < src.Len(); i++ {
+		for i := range src.Len() {
 			dst.Index(i).Set(cloneValue(src.Index(i), seen, interned))
 		}
 		return dst
@@ -218,7 +218,7 @@ func cloneValue(src reflect.Value, seen map[cloneVisit]reflect.Value, interned b
 
 	case reflect.Array:
 		dst := reflect.New(src.Type()).Elem()
-		for i := 0; i < src.Len(); i++ {
+		for i := range src.Len() {
 			dst.Index(i).Set(cloneValue(src.Index(i), seen, interned))
 		}
 		return dst
@@ -235,8 +235,8 @@ func isOpaqueStruct(t reflect.Type) bool {
 	if t.Kind() != reflect.Struct {
 		return false
 	}
-	for i := 0; i < t.NumField(); i++ {
-		if t.Field(i).IsExported() {
+	for field := range t.Fields() {
+		if field.IsExported() {
 			return false
 		}
 	}
@@ -293,7 +293,7 @@ func sameValue(a, b reflect.Value, seen map[comparePair]struct{}) bool { //nolin
 			// is either comparable or beyond a plugin's reach.
 			return !a.Type().Comparable() || a.Equal(b)
 		}
-		for i := 0; i < a.NumField(); i++ {
+		for i := range a.NumField() {
 			fieldType := a.Type().Field(i)
 			if !fieldType.IsExported() || fieldType.Tag.Get(sharedSnapshotTag) == "true" {
 				continue
@@ -331,7 +331,7 @@ func sameValue(a, b reflect.Value, seen map[comparePair]struct{}) bool { //nolin
 }
 
 func sameElements(a, b reflect.Value, seen map[comparePair]struct{}) bool {
-	for i := 0; i < a.Len(); i++ {
+	for i := range a.Len() {
 		if !sameValue(a.Index(i), b.Index(i), seen) {
 			return false
 		}
@@ -371,8 +371,8 @@ func clonedKeyKeepsIdentity(t reflect.Type) bool {
 		if isOpaqueStruct(t) {
 			return true
 		}
-		for i := 0; i < t.NumField(); i++ {
-			if !clonedKeyKeepsIdentity(t.Field(i).Type) {
+		for field := range t.Fields() {
+			if !clonedKeyKeepsIdentity(field.Type) {
 				return false
 			}
 		}

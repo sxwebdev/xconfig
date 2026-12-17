@@ -140,7 +140,7 @@ func TestGenerateMarkdownSliceOfStruct(t *testing.T) {
 	// Header (secret:"true") must NOT have its value rendered as default.
 	// Since it's empty in the fixture, the only way to be sure is to check
 	// the row marks it secret — the icon column should contain ✅ on that row.
-	for _, line := range strings.Split(output, "\n") {
+	for line := range strings.SplitSeq(output, "\n") {
 		if strings.Contains(line, "MYAPP_CLUSTER_NODES_0_HEADERS") {
 			if !strings.Contains(line, "✅") {
 				t.Errorf("HEADERS row should be marked secret, got: %s", line)

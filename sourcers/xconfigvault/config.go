@@ -134,8 +134,16 @@ func (c *Config) defaults() {
 	}
 	if c.Cache == nil {
 		c.Cache = DefaultCacheConfig()
+	} else if c.Cache.RefreshInterval <= 0 {
+		cache := *c.Cache
+		cache.RefreshInterval = DefaultCacheConfig().RefreshInterval
+		c.Cache = &cache
 	}
 	if c.Renew == nil {
 		c.Renew = DefaultRenewConfig()
+	} else if c.Renew.CheckInterval <= 0 {
+		renew := *c.Renew
+		renew.CheckInterval = DefaultRenewConfig().CheckInterval
+		c.Renew = &renew
 	}
 }

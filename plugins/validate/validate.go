@@ -59,8 +59,11 @@ func (v *validator) Parse() error {
 	}
 
 	val := reflect.ValueOf(v.config).Elem()
-	for i := range val.NumField() {
-		if err := validateElem(val.Field(i).Addr().Interface()); err != nil {
+	for ft, field := range val.Fields() {
+		if !ft.IsExported() {
+			continue
+		}
+		if err := validateElem(field.Addr().Interface()); err != nil {
 			return err
 		}
 	}

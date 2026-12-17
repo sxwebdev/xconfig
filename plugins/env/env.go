@@ -186,8 +186,8 @@ func envKeys() []string {
 	envs := os.Environ()
 	keys := make([]string, 0, len(envs))
 	for _, e := range envs {
-		if eq := strings.IndexByte(e, '='); eq >= 0 {
-			keys = append(keys, e[:eq])
+		if before, _, ok := strings.Cut(e, "="); ok {
+			keys = append(keys, before)
 		}
 	}
 	return keys
