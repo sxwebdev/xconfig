@@ -29,6 +29,7 @@ static OSStatus xcItem(int op, const char *name, void *key) {
 }
 */
 import "C"
+
 import (
 	"context"
 	"unsafe"
@@ -45,6 +46,7 @@ func (systemRing) authorize(ctx context.Context, scope string) error {
 	}
 	return ctx.Err()
 }
+
 func item(ctx context.Context, op int, id string, key []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -67,8 +69,11 @@ func item(ctx context.Context, op int, id string, key []byte) error {
 		return ErrKeyUnavailable
 	}
 }
+
 func (systemRing) add(ctx context.Context, id string, key []byte) error { return item(ctx, 1, id, key) }
-func (systemRing) remove(ctx context.Context, id string) error          { return item(ctx, 2, id, nil) }
+
+func (systemRing) remove(ctx context.Context, id string) error { return item(ctx, 2, id, nil) }
+
 func (systemRing) load(ctx context.Context, id string) ([]byte, error) {
 	key := make([]byte, 32)
 	return key, item(ctx, 0, id, key)

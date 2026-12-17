@@ -14,7 +14,7 @@ The repository holds several Go modules, released together under one version:
 | `cmd/xconfig`              | `github.com/sxwebdev/xconfig/cmd/xconfig`              |
 | `watchers/xconfigfsnotify` | `github.com/sxwebdev/xconfig/watchers/xconfigfsnotify` |
 
-`tests/integration` is a test module and is never published.
+`tests/integration` and `dev/tools` are never published.
 
 ## Development
 
@@ -28,7 +28,24 @@ make build       # builds ./build/xconfig
 make verify-install # isolated go install from the checkout and cached dependencies
 make test        # go vet and go test -race in every module
 make lint        # golangci-lint in every module
+make fmt         # format Go files across the checkout with gofumpt
+make fmt-check   # list unformatted files and fail without editing them
+make vuln        # scan all workspace modules, including tests, with govulncheck
 ```
+
+Go resolves the pinned tools on first use. Run `make tools` to download and
+build them in advance. The separate `dev/tools` module stays outside the
+workspace so its dependencies cannot affect the published modules.
+
+`make vuln` queries `vuln.go.dev` for the current platform. It analyzes tests
+with the `integration` build tag without running them. CI repeats this check on
+Linux and macOS to cover both local credential providers. A reachable
+vulnerability or a scanner error fails the check. Findings limited to unused
+packages in a required module are informational.
+
+To upgrade both tools, run `make update-tools`, review the changes to
+`dev/tools/go.mod` and `dev/tools/go.sum`, then run `make fmt fmt-check vuln`
+and review any formatting changes.
 
 ## Preparing a release
 

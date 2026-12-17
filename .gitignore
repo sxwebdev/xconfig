@@ -10,3 +10,7 @@ go.work*
 /.artifacts
 
 /build/
+
+/dev/tools/*
+!/dev/tools/go.mod
+!/dev/tools/go.sum

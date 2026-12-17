@@ -1,5 +1,20 @@
 # CLAUDE.md
 
+## Go development tools
+
+Use `make fmt`, `make fmt-check` and `make vuln` from the repository root.
+The Makefile resolves gofumpt and govulncheck with
+`GOWORK=off go tool -modfile=dev/tools/go.mod` and restores the checkout
+workspace for vulnerability analysis. Keep `dev/tools` outside `go.work`.
+Do not install or invoke global copies of these tools, since other versions
+can change formatting or scan results.
+
+Use `make tools` to warm the cache. For a deliberate upgrade, run
+`make update-tools`, inspect both tool manifests, then run
+`make fmt fmt-check vuln` and review the diff.
+
+## General guidelines
+
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.

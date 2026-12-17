@@ -731,6 +731,14 @@ absent case is represented by `nil`.
 
 See the [examples](https://github.com/sxwebdev/xconfig/tree/master/examples) directory for more complete examples.
 
+## Development
+
+Run `make fmt` to format Go code across the repository. CI runs
+`make fmt-check` to report unformatted files and `make vuln` to check for
+known vulnerabilities on Linux and macOS. Both tools are pinned in
+[`dev/tools/go.mod`](dev/tools/go.mod). See the [development guide](docs/release.md#development)
+for setup and upgrades.
+
 ## License
 
 MIT License

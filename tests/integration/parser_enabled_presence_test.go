@@ -55,7 +55,8 @@ func TestExplicitFalseNotOverriddenWhenParentFieldUntagged_Yaml(t *testing.T) {
 	}
 
 	cfg := &presenceRoot{}
-	_, err = xconfig.Load(cfg,
+	_, err = xconfig.Load(
+		cfg,
 		xconfig.WithLoader(l),
 		xconfig.WithSkipEnv(),
 		xconfig.WithSkipFlags(),

@@ -159,7 +159,8 @@ extra_field: should_fail
 	os.Args = os.Args[:1]
 
 	// Load with disallow - should fail
-	_, err = xconfig.Load(cfg,
+	_, err = xconfig.Load(
+		cfg,
 		xconfig.WithLoader(l),
 		xconfig.WithDisallowUnknownFields(),
 	)

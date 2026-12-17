@@ -24,9 +24,26 @@ jobs:
         with:
           go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
+      - run: make fmt-check
       - run: go test -race -count=1 tools/release.go tools/release_test.go
       - run: go test -race -count=1 tools/dev.go tools/dev_test.go
       - run: go run tools/dev.go check
+
+  vuln:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: '**/go.sum'
+      - run: make vuln
 
   lint:
     runs-on: ubuntu-latest
