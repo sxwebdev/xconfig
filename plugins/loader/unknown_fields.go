@@ -1,10 +1,10 @@
 package loader
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -23,10 +23,10 @@ func (e *UnknownFieldsError) Error() string {
 
 	var parts []string
 	for file, fields := range e.Fields {
-		sort.Strings(fields)
+		fields = slices.Sorted(slices.Values(fields))
 		parts = append(parts, fmt.Sprintf("%s: %s", file, strings.Join(fields, ", ")))
 	}
-	sort.Strings(parts)
+	slices.Sort(parts)
 
 	return fmt.Sprintf("unknown fields found in configuration files: %s", strings.Join(parts, "; "))
 }
@@ -138,9 +138,7 @@ func getValidFields(t reflect.Type) map[string]bool {
 
 // collectStructFields recursively collects all valid field paths from a struct.
 func collectStructFields(t reflect.Type, fields map[string]bool) {
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-
+	for field := range t.Fields() {
 		// Skip unexported fields
 		if !field.IsExported() {
 			continue

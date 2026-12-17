@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## v0.7.0 — 2026-12-17
 
+- Require Go 1.27.0 or newer for all modules.
+- Move JSON handling to `encoding/json/v2` and remove the external JSON dependency. Keys now match case-sensitively, duplicate keys and invalid UTF-8 are rejected, and `null` resets scalars. See the [migration notes](README.md#loading-from-configuration-files).
+- Preserve the exact digits of JSON numbers when importing credentials with the CLI.
+- Fix Vault watcher startup and shutdown deadlocks and stop the previous watcher on replacement.
+- Use default Vault polling intervals when a partial configuration omits them.
+- Handle named string map keys and reject overflowing slice indices and invalid nested fields in the dotenv decoder.
+- Skip unexported fields during validation to avoid a reflection panic.
 - Add encrypted local profiles, a session-aware Go plugin and a standalone xconfig CLI with an embeddable urfave/cli v3 adapter.
 - Bind local profiles to the Git host and full repository path, with optional manual namespaces and a session client that needs no project settings.
 - Add protected secret fields and offline documentation generation.

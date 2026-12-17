@@ -1,10 +1,13 @@
 module github.com/sxwebdev/xconfig/tests/integration
 
-go 1.26
+go 1.27.0
+
+toolchain go1.27.5
 
 require (
 	github.com/go-playground/validator/v10 v10.30.3
 	github.com/sxwebdev/xconfig v0.5.0
+	github.com/sxwebdev/xconfig/decoders/xconfigjson v0.0.0
 	github.com/sxwebdev/xconfig/decoders/xconfigyaml v0.0.0
 )
 
@@ -22,3 +25,5 @@ require (
 replace github.com/sxwebdev/xconfig => ../../
 
 replace github.com/sxwebdev/xconfig/decoders/xconfigyaml => ../../decoders/xconfigyaml
+
+replace github.com/sxwebdev/xconfig/decoders/xconfigjson => ../../decoders/xconfigjson

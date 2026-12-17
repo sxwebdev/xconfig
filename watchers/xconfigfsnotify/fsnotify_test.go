@@ -2,7 +2,6 @@ package xconfigfsnotify_test
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/sxwebdev/xconfig"
+	"github.com/sxwebdev/xconfig/internal/testutil"
 	"github.com/sxwebdev/xconfig/plugins/loader"
 	"github.com/sxwebdev/xconfig/watchers/xconfigfsnotify"
 )
@@ -38,7 +38,7 @@ func replaceFile(path, content string) error {
 // watcher a moment to register before the test changes files.
 func startWatch(t *testing.T, w *xconfigfsnotify.Watcher, paths ...string) <-chan struct{} {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	notified := make(chan struct{}, 64)
 	done := make(chan error, 1)
 	go func() {
@@ -236,7 +236,7 @@ func TestLoadAppliesFileChangeOnEvent(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "config.json")
 	writeFile(t, path, `{"host":"a"}`)
-	l, err := loader.NewLoader(map[string]loader.Unmarshal{"json": json.Unmarshal})
+	l, err := loader.NewLoader(map[string]loader.Unmarshal{"json": testutil.UnmarshalJSON})
 	if err != nil {
 		t.Fatalf("NewLoader() error = %v", err)
 	}
@@ -245,7 +245,8 @@ func TestLoadAppliesFileChangeOnEvent(t *testing.T) {
 	}
 
 	var conf serverConfig
-	xc, err := xconfig.Load(&conf,
+	xc, err := xconfig.Load(
+		&conf,
 		xconfig.WithLoader(l),
 		xconfig.WithSkipEnv(),
 		xconfig.WithSkipFlags(),

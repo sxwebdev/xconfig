@@ -1,7 +1,6 @@
 package xconfig_test
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/sxwebdev/xconfig"
+	"github.com/sxwebdev/xconfig/internal/testutil"
 	"github.com/sxwebdev/xconfig/plugins/loader"
 	"github.com/sxwebdev/xconfig/plugins/secret"
 )
@@ -57,7 +57,7 @@ func TestProtected(t *testing.T) {
 	if err = os.WriteFile(file, []byte(`{"Nodes":[{"Pin":12}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	l, err := loader.NewLoader(map[string]loader.Unmarshal{"json": json.Unmarshal})
+	l, err := loader.NewLoader(map[string]loader.Unmarshal{"json": testutil.UnmarshalJSON})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,9 +21,7 @@ func TestFlagBasic(t *testing.T) {
 	}
 
 	expect := f.Config{
-		Anon: f.Anon{
-			Version: "0.2",
-		},
+		Version: "0.2",
 
 		GoHard: true,
 

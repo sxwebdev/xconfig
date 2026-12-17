@@ -40,15 +40,7 @@ func (f *field) Name() string {
 func (f *field) EnvName() string {
 	words := utils.SplitNameByWords(f.name)
 
-	// filter out empty words
-	for i := 0; i < len(words); {
-		if words[i] == "" {
-			words = slices.Delete(words, i, i+1)
-		} else {
-			i++
-		}
-	}
-
+	words = slices.DeleteFunc(words, func(word string) bool { return word == "" })
 	return strings.ToUpper(strings.Join(words, "_"))
 }
 
@@ -72,7 +64,7 @@ func (f *field) IsZero() bool {
 	return f.field.IsValid() && f.field.IsZero()
 }
 
-var textUnmarshalerType = reflect.TypeOf(new(encoding.TextUnmarshaler)).Elem()
+var textUnmarshalerType = reflect.TypeFor[encoding.TextUnmarshaler]()
 
 func (f *field) Set(value string) error {
 	_, err := f.SetChanged(value)

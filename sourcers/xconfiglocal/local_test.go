@@ -128,6 +128,30 @@ func TestStore(t *testing.T) {
 	}
 }
 
+func TestProfileWireFormat(t *testing.T) {
+	t.Parallel()
+	m, _, _ := fixture(t, AccessDirect)
+	u, err := m.unlock(t.Context(), true)
+	must(t, err)
+	defer u.clear()
+	u.entries = records{"Z": {Value: "x"}, "A": {Value: "<test>"}}
+	must(t, m.save(u))
+	b, err := m.read()
+	must(t, err)
+	g, err := aead(u.key)
+	must(t, err)
+	raw, err := g.Open(nil, nil, b[headerSize:], []byte(magic+u.id))
+	must(t, err)
+	const want = `{"A":{"Value":"\u003ctest\u003e","Updated":"0001-01-01T00:00:00Z"},"Z":{"Value":"x","Updated":"0001-01-01T00:00:00Z"}}`
+	if string(raw) != want {
+		t.Fatal("v1 profile JSON changed")
+	}
+	must(t, u.decode(b))
+	if u.entries["A"].Value != "<test>" {
+		t.Fatal("failed to read v1 profile")
+	}
+}
+
 func TestStrictAndRefresh(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

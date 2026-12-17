@@ -1,12 +1,12 @@
 package loader_test
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"testing"
 
 	"github.com/sxwebdev/xconfig"
+	"github.com/sxwebdev/xconfig/internal/testutil"
 	"github.com/sxwebdev/xconfig/plugins/loader"
 )
 
@@ -41,7 +41,7 @@ func TestUnknownFieldsDetection(t *testing.T) {
 	}()
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": testutil.UnmarshalJSON,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -125,7 +125,7 @@ func TestDisallowUnknownFields(t *testing.T) {
 	}()
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": testutil.UnmarshalJSON,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -140,7 +140,8 @@ func TestDisallowUnknownFields(t *testing.T) {
 	os.Args = os.Args[:1]
 
 	// Load with disallow - should fail
-	_, err = xconfig.Load(cfg,
+	_, err = xconfig.Load(
+		cfg,
 		xconfig.WithLoader(l),
 		xconfig.WithDisallowUnknownFields(),
 	)
@@ -150,8 +151,7 @@ func TestDisallowUnknownFields(t *testing.T) {
 	}
 
 	// Check that it's the correct error type
-	var unknownErr *loader.UnknownFieldsError
-	if !errors.As(err, &unknownErr) {
+	if _, ok := errors.AsType[*loader.UnknownFieldsError](err); !ok {
 		t.Errorf("expected UnknownFieldsError, got: %T - %v", err, err)
 	}
 }
@@ -185,7 +185,7 @@ func TestNoUnknownFields(t *testing.T) {
 	}()
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": testutil.UnmarshalJSON,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -200,7 +200,8 @@ func TestNoUnknownFields(t *testing.T) {
 	os.Args = os.Args[:1]
 
 	// Load with disallow - should succeed
-	c, err := xconfig.Load(cfg,
+	c, err := xconfig.Load(
+		cfg,
 		xconfig.WithLoader(l),
 		xconfig.WithDisallowUnknownFields(),
 	)
@@ -259,7 +260,7 @@ func TestNestedUnknownFields(t *testing.T) {
 	}()
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": testutil.UnmarshalJSON,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -359,7 +360,7 @@ func TestArraysWithUnknownFields(t *testing.T) {
 	}()
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": testutil.UnmarshalJSON,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)

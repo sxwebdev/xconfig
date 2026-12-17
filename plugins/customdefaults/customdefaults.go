@@ -65,12 +65,11 @@ func walkAndSetDefaults(rv reflect.Value, visited map[uintptr]struct{}) {
 		walkAndSetDefaults(rv.Elem(), visited)
 
 	case reflect.Struct:
-		for i := 0; i < rv.NumField(); i++ {
-			ft := rv.Type().Field(i)
+		for ft, field := range rv.Fields() {
 			if !ft.IsExported() {
 				continue
 			}
-			walkAndSetDefaults(rv.Field(i), visited)
+			walkAndSetDefaults(field, visited)
 		}
 		invokeSetDefaults(rv)
 
@@ -79,7 +78,7 @@ func walkAndSetDefaults(rv reflect.Value, visited map[uintptr]struct{}) {
 		if !containsStruct(elemType) {
 			return
 		}
-		for i := 0; i < rv.Len(); i++ {
+		for i := range rv.Len() {
 			walkAndSetDefaults(rv.Index(i), visited)
 		}
 

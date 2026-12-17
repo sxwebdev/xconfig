@@ -1,7 +1,6 @@
 package loader_test
 
 import (
-	"encoding/json"
 	"os"
 	"testing"
 
@@ -13,9 +12,7 @@ import (
 
 func TestFiles(t *testing.T) {
 	expect := f.Config{
-		Anon: f.Anon{
-			Version: "0.2",
-		},
+		Version: "0.2",
 
 		GoHard: true,
 
@@ -34,7 +31,7 @@ func TestFiles(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": testutil.UnmarshalJSON,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)

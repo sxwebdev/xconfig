@@ -1,7 +1,6 @@
 package xconfig_test
 
 import (
-	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -23,9 +22,7 @@ func TestMain(m *testing.M) {
 
 func TestClassicBasic(t *testing.T) {
 	expect := f.Config{
-		Anon: f.Anon{
-			Version: "from-flags",
-		},
+		Version: "from-flags",
 
 		GoHard: true,
 
@@ -44,7 +41,7 @@ func TestClassicBasic(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": testutil.UnmarshalJSON,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)
@@ -105,7 +102,7 @@ func TestClassicWithSecret(t *testing.T) {
 	}
 
 	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-		".json": json.Unmarshal,
+		".json": testutil.UnmarshalJSON,
 	})
 	if err != nil {
 		t.Fatalf("failed to create loader: %v", err)

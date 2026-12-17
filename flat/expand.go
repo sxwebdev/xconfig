@@ -1,8 +1,10 @@
 package flat
 
 import (
+	"cmp"
 	"errors"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -65,11 +67,7 @@ func (e expansion) walkAndExpand(rs reflect.Value, pathPrefix, envPrefix string,
 		return nil
 	}
 
-	ts := rs.Type()
-	for i := 0; i < rs.NumField(); i++ {
-		fv := rs.Field(i)
-		ft := ts.Field(i)
-
+	for ft, fv := range rs.Fields() {
 		if !ft.IsExported() {
 			continue
 		}
@@ -123,7 +121,7 @@ func (e expansion) walkAndExpand(rs reflect.Value, pathPrefix, envPrefix string,
 				fv.Set(newSlice)
 			}
 
-			for j := 0; j < fv.Len(); j++ {
+			for j := range fv.Len() {
 				elem := fv.Index(j)
 				if elem.Kind() == reflect.Pointer {
 					if elem.IsNil() {
@@ -199,11 +197,8 @@ func expandPrimitiveMap(fv reflect.Value, fieldPath, fieldEnv string, keys []str
 	envPrefix := fieldEnv + "_"
 
 	for _, key := range keys {
-		if !strings.HasPrefix(key, envPrefix) {
-			continue
-		}
-		mapKey := key[len(envPrefix):]
-		if mapKey == "" {
+		mapKey, ok := strings.CutPrefix(key, envPrefix)
+		if !ok || mapKey == "" {
 			continue
 		}
 		keyVal := reflect.ValueOf(mapKey).Convert(keyType)
@@ -229,10 +224,10 @@ func (e expansion) expandStructMap(fv reflect.Value, fieldPath, fieldEnv string,
 
 	envPrefix := fieldEnv + "_"
 	for _, key := range keys {
-		if !strings.HasPrefix(key, envPrefix) {
+		suffix, ok := strings.CutPrefix(key, envPrefix)
+		if !ok {
 			continue
 		}
-		suffix := key[len(envPrefix):]
 
 		mapKey := ""
 		for _, sfx := range suffixes {
@@ -242,8 +237,8 @@ func (e expansion) expandStructMap(fv reflect.Value, fieldPath, fieldEnv string,
 			if suffix == sfx {
 				continue
 			}
-			if strings.HasSuffix(suffix, "_"+sfx) {
-				mapKey = strings.TrimSuffix(suffix, "_"+sfx)
+			if before, ok := strings.CutSuffix(suffix, "_"+sfx); ok {
+				mapKey = before
 				break
 			}
 		}
@@ -285,13 +280,7 @@ func enumerateLeafSuffixes(t reflect.Type) []string {
 
 	var suffixes []string
 	collectLeafSuffixes(t, "", &suffixes)
-	for i := 0; i < len(suffixes)-1; i++ {
-		for j := i + 1; j < len(suffixes); j++ {
-			if len(suffixes[j]) > len(suffixes[i]) {
-				suffixes[i], suffixes[j] = suffixes[j], suffixes[i]
-			}
-		}
-	}
+	slices.SortFunc(suffixes, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
 	return suffixes
 }
 
@@ -303,8 +292,7 @@ func collectLeafSuffixes(t reflect.Type, prefix string, out *[]string) {
 		return
 	}
 
-	for i := 0; i < t.NumField(); i++ {
-		f := t.Field(i)
+	for f := range t.Fields() {
 		if !f.IsExported() {
 			continue
 		}
@@ -358,28 +346,18 @@ func scanSliceMaxIndex(prefix string, keys []string) int {
 		return -1
 	}
 	wanted := prefix + "_"
-	max := -1
+	highest := -1
 	for _, key := range keys {
-		if !strings.HasPrefix(key, wanted) {
+		rest, ok := strings.CutPrefix(key, wanted)
+		if !ok {
 			continue
 		}
-		rest := key[len(wanted):]
-		end := strings.IndexByte(rest, '_')
-		var idxStr string
-		if end < 0 {
-			idxStr = rest
-		} else {
-			idxStr = rest[:end]
-		}
-		n, err := strconv.Atoi(idxStr)
-		if err != nil || n < 0 {
-			continue
-		}
-		if n > max {
-			max = n
+		idx, _, _ := strings.Cut(rest, "_")
+		if n, err := strconv.Atoi(idx); err == nil {
+			highest = max(highest, n)
 		}
 	}
-	return max
+	return highest
 }
 
 func implementsTextUnmarshaler(t reflect.Type) bool {

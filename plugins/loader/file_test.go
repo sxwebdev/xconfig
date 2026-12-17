@@ -2,7 +2,6 @@ package loader_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"io"
 	"os"
 	"testing"
@@ -15,9 +14,7 @@ import (
 
 func TestFileReader(t *testing.T) {
 	expect := f.Config{
-		Anon: f.Anon{
-			Version: "0.2",
-		},
+		Version: "0.2",
 
 		GoHard: true,
 
@@ -61,7 +58,7 @@ func TestFileReader(t *testing.T) {
 		{
 			"json",
 			bytes.NewReader([]byte(srcJSON)),
-			json.Unmarshal,
+			testutil.UnmarshalJSON,
 		},
 	} {
 
@@ -84,9 +81,7 @@ func TestFileReader(t *testing.T) {
 
 func TestFileOpen(t *testing.T) {
 	expect := f.Config{
-		Anon: f.Anon{
-			Version: "0.2",
-		},
+		Version: "0.2",
 
 		GoHard: true,
 
@@ -114,7 +109,7 @@ func TestFileOpen(t *testing.T) {
 		{
 			"json",
 			"testdata/config.json",
-			json.Unmarshal,
+			testutil.UnmarshalJSON,
 		},
 	} {
 
@@ -137,9 +132,7 @@ func TestFileOpen(t *testing.T) {
 
 func TestMulti(t *testing.T) {
 	expect := f.Config{
-		Anon: f.Anon{
-			Version: "0.2",
-		},
+		Version: "0.2",
 
 		GoHard: true,
 
@@ -166,8 +159,8 @@ func TestMulti(t *testing.T) {
 		}
 	}`
 
-	reader := loader.NewReader(bytes.NewReader([]byte(srcJSON)), json.Unmarshal)
-	open := loader.NewPlugin("testdata/config_rethink.json", json.Unmarshal, loader.Config{}, nil)
+	reader := loader.NewReader(bytes.NewReader([]byte(srcJSON)), testutil.UnmarshalJSON)
+	open := loader.NewPlugin("testdata/config_rethink.json", testutil.UnmarshalJSON, loader.Config{}, nil)
 
 	value := f.Config{}
 	conf, err := xconfig.Custom(&value, reader, open)
@@ -191,7 +184,7 @@ func TestBadFile(t *testing.T) {
 	if err := open.Close(); err != nil {
 		t.Fatalf("failed to close file: %v", err)
 	}
-	reader := loader.NewReader(open, json.Unmarshal)
+	reader := loader.NewReader(open, testutil.UnmarshalJSON)
 
 	value := f.Config{}
 	conf, err := xconfig.Custom(&value, reader)

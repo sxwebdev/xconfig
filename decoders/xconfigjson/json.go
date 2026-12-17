@@ -1,21 +1,30 @@
+// Package xconfigjson decodes JSON configuration files with encoding/json/v2.
 package xconfigjson
 
 import (
-	"github.com/goccy/go-json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"time"
 )
 
-// Decoder of json.
+// JSON v2 has no default representation for time.Duration. Config files
+// express durations as integer nanoseconds.
+var durationNanos = json.WithUnmarshalers(json.UnmarshalFromFunc(
+	func(dec *jsontext.Decoder, d *time.Duration) error {
+		return json.UnmarshalDecode(dec, (*int64)(d))
+	},
+))
+
+// Decoder decodes JSON v2 with numeric durations.
 type Decoder struct{}
 
-// New json decoder.
+// New creates a JSON decoder.
 func New() *Decoder { return &Decoder{} }
 
-// Format of the decoder.
-func (d *Decoder) Format() string {
-	return "json"
-}
+// Format returns the decoder format.
+func (d *Decoder) Format() string { return "json" }
 
-// Unmarshal decodes the given data into the provided struct.
+// Unmarshal adapts json.Unmarshal to the loader's two-argument callback.
 func (d *Decoder) Unmarshal(data []byte, v any) error {
-	return json.Unmarshal(data, v)
+	return json.Unmarshal(data, v, durationNanos)
 }

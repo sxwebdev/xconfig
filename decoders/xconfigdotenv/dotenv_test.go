@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/stretchr/testify/assert"
 	"github.com/sxwebdev/xconfig/decoders/xconfigdotenv"
 )
@@ -116,7 +115,7 @@ type testConfig struct {
 	Nested     nestedConfig
 	DB         DB_CONFIG
 	oauth2     OAuth2Settings
-	Meta_DATA  map[string]interface{}
+	Meta_DATA  map[string]any
 	ENV_MODE   string
 	debugLevel int
 	Test1      string
@@ -213,8 +212,6 @@ func TestDecoderUnmarshalToStruct(t *testing.T) {
 	err := decoder.Unmarshal(testDotEnvData, &config)
 	assert.NoError(t, err)
 
-	spew.Dump(config) // Debugging output to see the structure after unmarshalling
-
 	// BaseURL structure assertions
 	assert.Equal(t, "http://example.com/api", config.BaseURL.API)
 	assert.Equal(t, 2, config.BaseURL.Version_number)
@@ -269,4 +266,24 @@ func TestDecoderUnmarshalToStruct(t *testing.T) {
 	assert.Equal(t, "ALLCAPS", config.TEST2)
 	assert.Equal(t, "snake_case", config.test_3)
 	assert.Equal(t, "Mixed_Snake_Case", config.Test_4)
+}
+
+func TestNamedMapKey(t *testing.T) {
+	type key string
+	var cfg struct{ Labels map[key]string }
+	if err := xconfigdotenv.New().Unmarshal([]byte("LABELS_REGION=us"), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Labels["REGION"] != "us" {
+		t.Fatal("missing label")
+	}
+}
+
+func TestInvalidSliceInput(t *testing.T) {
+	for _, input := range []string{"ITEMS_9223372036854775807=x", "ITEMS_0_NAME=x"} {
+		var cfg struct{ Items []*string }
+		if err := xconfigdotenv.New().Unmarshal([]byte(input), &cfg); err == nil {
+			t.Errorf("accepted %q", input)
+		}
+	}
 }

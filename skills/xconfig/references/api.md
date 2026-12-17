@@ -295,8 +295,14 @@ Uses `github.com/joho/godotenv`. Maps `.env` keys to struct fields by normalizin
 
 ```go
 import "github.com/sxwebdev/xconfig/decoders/xconfigjson"
-// Uses encoding/json — standard library
+decoder := xconfigjson.New()
 ```
+
+Pass `decoder.Unmarshal` to the loader. It adapts the variadic `encoding/json/v2`
+API to the loader callback and decodes numeric `time.Duration` values in
+nanoseconds. Match JSON keys to struct tags exactly. Duplicate keys and invalid
+UTF-8 are rejected. An explicit `null` resets scalar fields to their zero values.
+Use base64 for byte arrays and supply exactly N elements for other `[N]T` fields.
 
 ## Supported types
 

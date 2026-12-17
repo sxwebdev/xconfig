@@ -215,9 +215,7 @@ func TestConcurrentRefreshAndSnapshot(t *testing.T) {
 	errorsFound := make(chan error, readers+1)
 	var readersWG sync.WaitGroup
 	for range readers {
-		readersWG.Add(1)
-		go func() {
-			defer readersWG.Done()
+		readersWG.Go(func() {
 			for {
 				select {
 				case <-done:
@@ -234,7 +232,7 @@ func TestConcurrentRefreshAndSnapshot(t *testing.T) {
 					return
 				}
 			}
-		}()
+		})
 	}
 
 	for range refreshes {

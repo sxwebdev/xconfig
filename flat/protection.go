@@ -39,8 +39,7 @@ func ExpandSelectedContainers(conf any, prefix string, keys []string, selectFiel
 		if depth > 64 {
 			return false, errors.New("flat: excessive nesting")
 		}
-		for i := range t.NumField() {
-			f := t.Field(i)
+		for f := range t.Fields() {
 			if !f.IsExported() {
 				continue
 			}
@@ -85,8 +84,13 @@ func ExpandSelectedContainers(conf any, prefix string, keys []string, selectFiel
 						return ok, err
 					}
 				} else {
-					for j := strings.LastIndexByte(rest, '_'); j > 0; j = strings.LastIndexByte(rest[:j], '_') {
-						if ok, err := walk(elem, name+"_"+rest[:j], true, key, depth+1); ok || err != nil {
+					for {
+						before, _, found := strings.CutLast(rest, "_")
+						if !found || before == "" {
+							break
+						}
+						rest = before
+						if ok, err := walk(elem, name+"_"+rest, true, key, depth+1); ok || err != nil {
 							return ok, err
 						}
 					}

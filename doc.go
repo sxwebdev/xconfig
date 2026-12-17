@@ -104,13 +104,14 @@
 // Load configuration from JSON, YAML, TOML, or any other format:
 //
 //	import (
-//	    "encoding/json"
+//	    "github.com/sxwebdev/xconfig/decoders/xconfigjson"
+//	    "github.com/sxwebdev/xconfig/decoders/xconfigyaml"
 //	    "github.com/sxwebdev/xconfig/plugins/loader"
 //	)
 //
 //	l, err := loader.NewLoader(map[string]loader.Unmarshal{
-//	    ".json": json.Unmarshal,
-//	    ".yaml": yaml.Unmarshal,
+//	    "json": xconfigjson.New().Unmarshal,
+//	    "yaml": xconfigyaml.New().Unmarshal,
 //	})
 //	if err != nil {
 //	    log.Fatal(err)

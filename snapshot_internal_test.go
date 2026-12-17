@@ -87,7 +87,7 @@ func TestMergeRefreshErrorsKeepsBoundedFirstAndLatestCauses(t *testing.T) {
 	first := errors.New("first")
 	latest := first
 	merged := error(first)
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		latest = errors.New("latest")
 		merged = mergeRefreshErrors(merged, latest)
 	}

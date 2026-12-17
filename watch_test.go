@@ -2,7 +2,6 @@ package xconfig_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"maps"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/sxwebdev/xconfig"
+	"github.com/sxwebdev/xconfig/internal/testutil"
 	"github.com/sxwebdev/xconfig/plugins"
 	"github.com/sxwebdev/xconfig/plugins/flag"
 	"github.com/sxwebdev/xconfig/plugins/loader"
@@ -108,7 +108,7 @@ func replaceConfigFile(t *testing.T, path, content string) {
 
 func newJSONLoader(t *testing.T, path string, optional bool) *loader.Loader {
 	t.Helper()
-	l, err := loader.NewLoader(map[string]loader.Unmarshal{"json": json.Unmarshal})
+	l, err := loader.NewLoader(map[string]loader.Unmarshal{"json": testutil.UnmarshalJSON})
 	if err != nil {
 		t.Fatalf("NewLoader() error = %v", err)
 	}
@@ -345,7 +345,8 @@ func TestReloadOptionalFileAppearsAndDisappears(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "config.json")
 	var conf watchConfig
-	manager, err := xconfig.Load(&conf,
+	manager, err := xconfig.Load(
+		&conf,
 		xconfig.WithLoader(newJSONLoader(t, path, true)),
 		xconfig.WithSkipFlags(),
 		xconfig.WithSkipEnv(),
@@ -383,7 +384,7 @@ func TestReloadRebindsPassedPlugins(t *testing.T) {
 		// A FlagSet panics on a flag defined twice, and a reader is consumed
 		// by the first parse; both must survive any number of reloads.
 		flag.New("app", flag.ContinueOnError, []string{"-port=1234"}),
-		loader.NewReader(strings.NewReader(`{"level":"embedded"}`), json.Unmarshal),
+		loader.NewReader(strings.NewReader(`{"level":"embedded"}`), testutil.UnmarshalJSON),
 	))
 
 	for _, host := range []string{"b", "c"} {
@@ -404,7 +405,8 @@ func TestReloadStartsFromValueBeforeParse(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	writeConfigFile(t, path, `{"host":"a"}`)
 	conf := watchConfig{Level: "preset"}
-	manager, err := xconfig.Load(&conf,
+	manager, err := xconfig.Load(
+		&conf,
 		xconfig.WithLoader(newJSONLoader(t, path, false)),
 		xconfig.WithSkipFlags(),
 		xconfig.WithSkipEnv(),
@@ -540,7 +542,8 @@ func TestLoadWithWatchFilesRequiresFile(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "missing.json")
 	var conf watchConfig
-	_, err := xconfig.Load(&conf,
+	_, err := xconfig.Load(
+		&conf,
 		xconfig.WithLoader(newJSONLoader(t, path, false)),
 		xconfig.WithSkipFlags(),
 		xconfig.WithSkipEnv(),
@@ -602,7 +605,8 @@ func TestPluginsSeePresentFieldsOfEachParse(t *testing.T) {
 	l := newJSONLoader(t, path, false)
 	guard := &presenceGuard{present: l.PresentFields}
 	var conf watchConfig
-	manager, err := xconfig.Load(&conf,
+	manager, err := xconfig.Load(
+		&conf,
 		xconfig.WithLoader(l),
 		xconfig.WithSkipFlags(),
 		xconfig.WithSkipEnv(),
@@ -634,7 +638,8 @@ func TestRejectedReloadKeepsPresentFields(t *testing.T) {
 	guard := &refreshingPresenceGuard{presenceGuard{present: l.PresentFields}}
 	errRejected := errors.New("port rejected")
 	var conf watchConfig
-	manager, err := xconfig.Load(&conf,
+	manager, err := xconfig.Load(
+		&conf,
 		xconfig.WithLoader(l),
 		xconfig.WithSkipFlags(),
 		xconfig.WithSkipEnv(),
@@ -703,7 +708,8 @@ func loadTwoFiles(t *testing.T, first, second string, secondOptional bool) (xcon
 		t.Fatalf("AddFile() error = %v", err)
 	}
 	var conf watchConfig
-	manager, err := xconfig.Load(&conf,
+	manager, err := xconfig.Load(
+		&conf,
 		xconfig.WithLoader(l),
 		xconfig.WithSkipFlags(),
 		xconfig.WithSkipEnv(),
@@ -784,7 +790,8 @@ func TestUnknownFieldsReportAcceptedFilesDuringReload(t *testing.T) {
 		return nil
 	}}
 	var conf watchConfig
-	manager, err := xconfig.Load(&conf,
+	manager, err := xconfig.Load(
+		&conf,
 		xconfig.WithLoader(l),
 		xconfig.WithSkipFlags(),
 		xconfig.WithSkipEnv(),

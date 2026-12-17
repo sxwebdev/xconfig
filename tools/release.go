@@ -5,7 +5,8 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
@@ -77,7 +78,7 @@ func prepareRelease(ctx context.Context, dir, requested string) (string, string,
 		var manifest struct {
 			Module  struct{ Path string }
 			Require []struct{ Path, Version string }
-			Replace []json.RawMessage
+			Replace []jsontext.Value
 		}
 		if err := json.Unmarshal([]byte(data), &manifest); err != nil {
 			return "", "", err
@@ -155,7 +156,7 @@ func pushReleaseTags(ctx context.Context, dir, version string) error {
 		return err
 	}
 	refs := map[string]string{}
-	for _, line := range strings.Split(remote, "\n") {
+	for line := range strings.SplitSeq(remote, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) == 2 {
 			refs[fields[1]] = fields[0]
@@ -181,8 +182,7 @@ func pushReleaseTags(ctx context.Context, dir, version string) error {
 				return fmt.Errorf("local tag %s points to another commit", tag)
 			}
 		} else {
-			var exit *exec.ExitError
-			if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
 				return err
 			}
 		}

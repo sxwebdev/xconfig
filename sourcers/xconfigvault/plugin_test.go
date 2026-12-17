@@ -140,8 +140,7 @@ func TestApplySecretsRedactsInvalidValue(t *testing.T) {
 	if !errors.Is(err, ErrInvalidSecretValue) {
 		t.Fatalf("applySecretsLocked() error = %v, want ErrInvalidSecretValue", err)
 	}
-	var numberError *strconv.NumError
-	if errors.As(err, &numberError) {
+	if numberError, ok := errors.AsType[*strconv.NumError](err); ok {
 		t.Fatalf("errors.As exposed secret-bearing NumError: %+v", numberError)
 	}
 }
@@ -211,8 +210,8 @@ func TestApplySecretsInvalidValueFailsDeterministically(t *testing.T) {
 	for range 50 {
 		plugin := &VaultPlugin{conf: &Config{}}
 		err := plugin.applySecretsLocked(secrets)
-		var valueErr *SecretValueError
-		if !errors.As(err, &valueErr) {
+		valueErr, ok := errors.AsType[*SecretValueError](err)
+		if !ok {
 			t.Fatalf("applySecretsLocked() error = %v, want *SecretValueError", err)
 		}
 		if valueErr.Key != "ALPHA" {

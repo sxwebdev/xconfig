@@ -2,7 +2,8 @@ package app
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -16,8 +17,25 @@ import (
 	"github.com/joho/godotenv"
 )
 
-var errImport = errors.New("invalid input file, duplicate key or missing selection")
-var validName = regexp.MustCompile("^[a-zA-Z_][a-zA-Z0-9_.-]{0,254}$")
+var (
+	errImport = errors.New("invalid input file, duplicate key or missing selection")
+	validName = regexp.MustCompile("^[a-zA-Z_][a-zA-Z0-9_.-]{0,254}$")
+)
+
+// Preserve the original digits when importing numbers into string secrets.
+// Decoding them into float64 would round integers above 2^53.
+var importNumbers = json.WithUnmarshalers(json.UnmarshalFromFunc(
+	func(dec *jsontext.Decoder, dst *any) error {
+		if dec.PeekKind() != '0' {
+			return errors.ErrUnsupported
+		}
+		raw, err := dec.ReadValue()
+		if err == nil {
+			*dst = string(raw)
+		}
+		return err
+	},
+))
 
 func readFile(path string, keys []string) (map[string]string, error) {
 	f, err := os.Open(path)
@@ -43,11 +61,13 @@ func readFile(path string, keys []string) (map[string]string, error) {
 			return nil, errImport
 		}
 	case ".json", ".yaml", ".yml":
-		if strings.EqualFold(filepath.Ext(path), ".json") && !json.Valid(b) {
-			return nil, errImport
-		}
 		var obj map[string]any
-		if yaml.Unmarshal(b, &obj) != nil {
+		if strings.EqualFold(filepath.Ext(path), ".json") {
+			err = json.Unmarshal(b, &obj, importNumbers)
+		} else {
+			err = yaml.Unmarshal(b, &obj)
+		}
+		if err != nil {
 			return nil, errImport
 		}
 		err = flatten(result, "", obj)
@@ -75,6 +95,7 @@ func readFile(path string, keys []string) (map[string]string, error) {
 	}
 	return selected, nil
 }
+
 func flatten(dst map[string]string, path string, value any) error {
 	switch v := value.(type) {
 	case map[string]any:
@@ -102,6 +123,7 @@ func flatten(dst map[string]string, path string, value any) error {
 	}
 	return nil
 }
+
 func join(prefix, part string) string {
 	if prefix == "" {
 		return part

@@ -10,7 +10,7 @@ import (
 
 func TestWorkspaceUsesEveryModule(t *testing.T) {
 	t.Chdir(t.TempDir())
-	if err := os.WriteFile("CHANGELOG.md", []byte("## v0.7.0 — 2026-12-17\n"), 0600); err != nil {
+	if err := os.WriteFile("CHANGELOG.md", []byte("## v0.7.0 — 2026-12-17\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := workspace(); err != nil {
@@ -19,6 +19,9 @@ func TestWorkspaceUsesEveryModule(t *testing.T) {
 	data, err := os.ReadFile("go.work")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(data), "go 1.27.0\n\ntoolchain go1.27.5\n") {
+		t.Fatal("generated workspace uses an unexpected Go version")
 	}
 	for _, module := range modules {
 		if !strings.Contains(string(data), "\t./"+module+"\n") {
