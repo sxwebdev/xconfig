@@ -19,7 +19,10 @@ func NewWithRescan(present presentFieldsProvider) plugins.Plugin {
 	return &rescanVisitor{present: present}
 }
 
+func (v *rescanVisitor) ProtectSecrets() { v.protect = true }
+
 type rescanVisitor struct {
+	protect bool
 	conf    any
 	present presentFieldsProvider
 }
@@ -43,6 +46,9 @@ func (v *rescanVisitor) Parse() error {
 
 	// Register metadata and apply defaults only to zero fields
 	for _, f := range fields {
+		if v.protect && flat.Sensitive(f) {
+			continue
+		}
 		value, ok := f.Tag(tag)
 		if !ok {
 			continue

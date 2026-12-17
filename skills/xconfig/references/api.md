@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Local profiles and CLI](local.md)
 - [Core functions](#core-functions)
 - [Options](#options)
 - [Config interface](#config-interface)
@@ -38,8 +39,10 @@ err = c.Parse()
 
 ### `xconfig.GenerateMarkdown(cfg any, opts ...Option) (string, error)`
 
-Loads config (same as `Load`) and generates a markdown table documenting all fields with
-their env names, defaults, usage, required/secret status, and examples.
+Generates a field table. Built-in local, Vault and legacy secret providers are
+skipped. Other configured sources can still run. Use a fresh struct and
+`xconfig.WithOfflineDocumentation()` for an offline table. Pass the all-fields
+plugin option for an entirely private profile so untagged fields are hidden too.
 
 ### `xconfig.GetUnknownFields(c Config) map[string][]string`
 
@@ -61,6 +64,11 @@ Only populated when a loader is configured.
 | `WithDisallowUnknownFields()` | Fail if config files contain unknown fields |
 | `WithWatchFiles()`            | Reload the config on refresh when the loader's files change |
 | `WithFileWatcher(w)`          | `WithWatchFiles` plus `w` waking the refresh loop between ticks |
+| `WithProtectedSecrets()` | Skip ordinary env, flag and default inputs for secret leaves and reject nonzero file or SetDefaults assignments |
+| `WithOfflineDocumentation()` | Skip files, env, flags, SetDefaults and user plugins during Markdown generation |
+
+`Load` enables protection automatically with the local plugin. `Custom` only
+binds the supplied plugins. It does not construct the protected standard chain.
 
 ## Config interface
 
@@ -172,6 +180,13 @@ type Visitor interface {
     Visit(fields flat.Fields) error
 }
 
+// SecretProvider lets Load select protected sources and propagate its prefix.
+type SecretProvider interface {
+    Plugin
+    ProtectAllFields() bool
+    SetEnvPrefix(string)
+}
+
 // Refreshable — plugin supports background config refresh
 type Refreshable interface {
     Plugin
@@ -235,14 +250,23 @@ A plugin can implement multiple interfaces (Walker + Visitor, Visitor + Refresha
   plugins parsing exactly those bytes into the loader's unknown/present fields (cleared first)
   and a `restore` func for a rejected parse; `Equal` compares sets
 
-### secret (`plugins/secret`)
+### Local secrets (separate module)
+
+Use [xconfiglocal and the standalone CLI](local.md) for development. Both
+`xconfiglocal.NewFromSession()` and `xconfiglocal.New(cfg)` return
+`(*xconfiglocal.Client, error)`. Register `client.Plugin(ctx, opts...)` with
+`WithPlugins`. Stop refresh before closing the client.
+
+### Legacy secret (`plugins/secret`)
+
+Every nonempty tag is a literal key. Avoid mixing this provider with xconfiglocal.
 
 - `secret.New(sourcer Sourcer) Plugin` — sourcer is `func(string) (string, error)`
 - Fields with empty `secret:""` tag auto-generate name from field path (uppercased, dots→underscores)
 
 ### validate (`plugins/validate`)
 
-- `validate.New(fn func(any) error) Plugin` — custom validator function
+- `validate.New(validators ...validate.CustomValidator) plugins.Plugin` accepts optional custom validators
 - Also auto-calls `Validate()` method if the struct implements it
 
 ## Decoders

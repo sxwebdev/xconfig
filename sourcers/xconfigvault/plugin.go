@@ -327,3 +327,6 @@ func mapKeys(m map[string]string) []string {
 	}
 	return keys
 }
+
+// SkipDocumentation prevents implicit secret access during GenerateMarkdown.
+func (*VaultPlugin) SkipDocumentation() {}

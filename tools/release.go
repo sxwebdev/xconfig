@@ -26,6 +26,9 @@ var (
 		"decoders/xconfigjson",
 		"decoders/xconfigyaml",
 		"sourcers/xconfigvault",
+		"sourcers/xconfiglocal",
+		"cli/urfavecli",
+		"cmd/xconfig",
 		"watchers/xconfigfsnotify",
 	}
 	stableVersion  = regexp.MustCompile(`^v[01]\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)

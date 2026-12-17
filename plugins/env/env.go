@@ -3,6 +3,7 @@ package env
 
 import (
 	"os"
+	"reflect"
 	"strings"
 
 	"github.com/sxwebdev/xconfig/flat"
@@ -22,10 +23,13 @@ func New(prefix string) plugins.Plugin {
 	}
 }
 
+func (v *visitor) ProtectSecrets() { v.protect = true }
+
 type visitor struct {
-	conf   any
-	fields flat.Fields
-	prefix string
+	protect bool
+	conf    any
+	fields  flat.Fields
+	prefix  string
 }
 
 // Walk captures the conf reference so Parse can re-flatten and expand
@@ -119,7 +123,16 @@ func (v *visitor) Parse() error {
 	// Expand slices/maps based on env-vars BEFORE re-flattening so newly
 	// created entries are visible to subsequent flat.View calls.
 	envKeys := envKeys()
-	nameMap, err := flat.ExpandContainersFromKeys(v.conf, v.prefix, envKeys)
+	var nameMap map[string]string
+	var err error
+	if v.protect {
+		nameMap, err = flat.ExpandSelectedContainers(v.conf, v.prefix, envKeys, func(f reflect.StructField) bool {
+			_, secret := f.Tag.Lookup("secret")
+			return !secret
+		})
+	} else {
+		nameMap, err = flat.ExpandContainersFromKeys(v.conf, v.prefix, envKeys)
+	}
 	if err != nil {
 		return err
 	}
@@ -147,6 +160,9 @@ func (v *visitor) Parse() error {
 	v.fields = fields
 
 	for _, f := range v.fields {
+		if v.protect && flat.Sensitive(f) {
+			continue
+		}
 		name, ok := f.Meta()[tag]
 		if !ok || name == "-" {
 			continue

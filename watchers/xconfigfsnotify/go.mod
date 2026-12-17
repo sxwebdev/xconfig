@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/fsnotify/fsnotify v1.10.1
-	github.com/sxwebdev/xconfig v0.6.1
+	github.com/sxwebdev/xconfig v0.7.0
 )
 
 require golang.org/x/sys v0.49.0 // indirect

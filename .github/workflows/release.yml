@@ -37,7 +37,7 @@ jobs:
 
   publish:
     needs: checks
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     permissions:
       contents: write
     env:
@@ -94,3 +94,66 @@ jobs:
           name: release-${{ inputs.version }}
           path: .artifacts/
           include-hidden-files: true
+
+  homebrew:
+    name: Open the version bump in the Homebrew tap
+    needs: publish
+    runs-on: ubuntu-latest
+    # The tap is another repository, and a pull request opened with the built-in
+    # GITHUB_TOKEN would not start the tap's workflows. HOMEBREW_TAP_TOKEN may
+    # write contents and pull requests of sxwebdev/homebrew-tap. The formula
+    # installs the archives of this release; from there test-bot checks it and
+    # pr-pull publishes it without further steps.
+    env:
+      TAP_REPO: sxwebdev/homebrew-tap
+      TAG: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Write the formula
+        run: |
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
+          curl -fsSL --retry 5 -o checksums.txt "$base/checksums.txt"
+          .github/homebrew/formula.sh "$TAG" checksums.txt "$base" > "$RUNNER_TEMP/xconfig.rb"
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Secret HOMEBREW_TAP_TOKEN is not set; the tap was not updated." >&2
+            exit 1
+          fi
+          version="${TAG#v}"
+          branch="bump/xconfig-$version"
+
+          # gh hands the token to git as a credential helper; it is not stored
+          # in the remote URL.
+          gh auth setup-git
+          git clone --depth 1 "https://github.com/${TAP_REPO}.git" "$RUNNER_TEMP/tap"
+          cd "$RUNNER_TEMP/tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+
+          # The whole formula is replaced: the bottles of the old version do not
+          # fit the new one, and pr-pull adds those built for this one.
+          cp "$RUNNER_TEMP/xconfig.rb" Formula/xconfig.rb
+          git add Formula/xconfig.rb
+          if git diff --cached --quiet; then
+            echo "Formula/xconfig.rb already is ${TAG}; nothing to bump."
+            exit 0
+          fi
+
+          git commit -m "xconfig ${version}"
+          # A concurrent change to the bump branch must stop this run.
+          previous="$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)"
+          git push --force-with-lease="refs/heads/$branch:$previous" origin "$branch"
+
+          if [[ -z "$(gh pr list --repo "$TAP_REPO" --head "$branch" --state open --json number --jq '.[].number')" ]]; then
+            gh pr create --repo "$TAP_REPO" --base master --head "$branch" \
+              --title "xconfig ${version}" \
+              --body "Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          fi

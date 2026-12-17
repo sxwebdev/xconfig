@@ -273,7 +273,7 @@ func (f *field) setBool(value string) error {
 }
 
 func (f *field) setInt(value string) error {
-	v, err := strconv.ParseInt(value, 0, 64)
+	v, err := strconv.ParseInt(value, 0, f.field.Type().Bits())
 	if err != nil {
 		return err
 	}
@@ -282,7 +282,7 @@ func (f *field) setInt(value string) error {
 }
 
 func (f *field) setUint(value string) error {
-	v, err := strconv.ParseUint(value, 0, 64)
+	v, err := strconv.ParseUint(value, 0, f.field.Type().Bits())
 	if err != nil {
 		return err
 	}
@@ -291,7 +291,7 @@ func (f *field) setUint(value string) error {
 }
 
 func (f *field) setFloat(value string) error {
-	v, err := strconv.ParseFloat(value, 64)
+	v, err := strconv.ParseFloat(value, f.field.Type().Bits())
 	if err != nil {
 		return err
 	}
@@ -361,7 +361,7 @@ func setSliceElemDuration(f reflect.Value, value string) error {
 }
 
 func setSliceElemInt(f reflect.Value, value string) error {
-	v, err := strconv.ParseInt(value, 0, 64)
+	v, err := strconv.ParseInt(value, 0, f.Type().Bits())
 	if err != nil {
 		return err
 	}
@@ -370,7 +370,7 @@ func setSliceElemInt(f reflect.Value, value string) error {
 }
 
 func setSliceElemUint(f reflect.Value, value string) error {
-	v, err := strconv.ParseUint(value, 0, 64)
+	v, err := strconv.ParseUint(value, 0, f.Type().Bits())
 	if err != nil {
 		return err
 	}
@@ -379,7 +379,7 @@ func setSliceElemUint(f reflect.Value, value string) error {
 }
 
 func setSliceElemFloat(f reflect.Value, value string) error {
-	v, err := strconv.ParseFloat(value, 64)
+	v, err := strconv.ParseFloat(value, f.Type().Bits())
 	if err != nil {
 		return err
 	}

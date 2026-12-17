@@ -13,6 +13,12 @@ import (
 
 const usageTag = "usage"
 
+// Vault fields are private in output even when a service uses the Vault tag
+// alone. Keep the local provider's field selection independent of this rule.
+func privateField(f flat.Field) bool {
+	return flat.Sensitive(f) || f.FieldType().Tag.Get("vault") == "true" || f.Meta()["secret"] != ""
+}
+
 func init() {
 	plugins.RegisterTag(usageTag)
 }
@@ -58,15 +64,15 @@ func (c *config) Usage() (string, error) {
 		for i, header := range headers[1:] {
 			value := f.Meta()[header]
 
-			if header == "default" && f.FieldValue().CanInterface() {
-				value = fmt.Sprintf("%v", f.FieldValue().Interface())
-				if _, ok := f.Tag("secret"); ok {
-					value = ""
+			if header == "default" {
+				value = ""
+				if !privateField(f) && f.FieldValue().CanInterface() {
+					value = fmt.Sprintf("%v", f.FieldValue().Interface())
 				}
 			}
 
 			if header == "secret" {
-				if _, ok := f.Tag("secret"); ok {
+				if privateField(f) {
 					value = "✅"
 				}
 			}

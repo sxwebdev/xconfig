@@ -1,7 +1,7 @@
 # xConfig
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/sxwebdev/xconfig.svg)](https://pkg.go.dev/github.com/sxwebdev/xconfig)
-[![Go Version](https://img.shields.io/badge/go-1.25-blue)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/go-1.26-blue)](https://go.dev/)
 [![Go Report Card](https://goreportcard.com/badge/github.com/sxwebdev/xconfig)](https://goreportcard.com/report/github.com/sxwebdev/xconfig)
 [![License](https://img.shields.io/github/license/sxwebdev/xconfig)](LICENSE)
 
@@ -13,6 +13,7 @@ A lightweight, zero-dependency, and highly extensible configuration management l
 - **Plugin-Based Architecture** - Mix and match only the configuration sources you need
 - **Type-Safe** - Strongly typed configuration with struct tags
 - **Multiple Sources** - Support for defaults, environment variables, command-line flags, and config files
+- [Encrypted local profiles](docs/local.md) with a Keychain-backed CLI and supervised sessions
 - **HashiCorp Vault** - Native integration with batch loading, token renewal, auto-retry, and metrics
 - **Background Refresh** - Real-time config updates without restart via `Refreshable` plugins
 - **Config File Hot Reload** - Apply edited config files without restart, by polling or file system events
@@ -23,13 +24,20 @@ A lightweight, zero-dependency, and highly extensible configuration management l
 
 ## AI Agent Skills
 
-This repository includes [AI agent skills](https://github.com/sxwebdev/skills) with documentation and usage examples for all packages. Install them with the [skills](https://github.com/sxwebdev/skills) CLI:
+The [xconfig skill](skills/xconfig/SKILL.md) helps agents integrate the library into a Go service.
+Install it with the [skills CLI](https://github.com/sxwebdev/skills).
 
 ```bash
 go install github.com/sxwebdev/skills/cmd/skills@latest
-skills init
-skills repo add sxwebdev/xconfig
+skills add sxwebdev/xconfig --skill xconfig
 ```
+
+From a checkout of this repository, use `skills add . --skill xconfig` to install the checked-out version.
+Try this request with the [local profile workflow](skills/xconfig/references/local.md).
+
+> Use the xconfig skill to move development credentials out of my Go service's
+> checkout. Keep Vault in production. Work from Go types and synthetic fixtures
+> only. Prepare the development command and tell me which keys to enter privately.
 
 ## Installation
 
@@ -37,8 +45,14 @@ skills repo add sxwebdev/xconfig
 go get github.com/sxwebdev/xconfig
 ```
 
-Decoders, the Vault sourcer, and the fsnotify watcher are separate modules released under
+Decoders, local and Vault sources, the CLI, its urfave adapter and the fsnotify watcher are separate modules released under
 the same version as the core. Maintainers: see the [release guide](docs/release.md).
+
+For development credentials, see [Encrypted local configuration](docs/local.md).
+The [standalone CLI](cmd/xconfig) installs separately using Homebrew or Go.
+In a Git checkout, `xconfig init` remembers the full repository path.
+Run `xconfig set --key DB_PASSWORD` and `xconfig run -- air` with
+[`xconfiglocal.NewFromSession()`](docs/local.md#load-a-profile-in-go) in your service.
 
 ## Quick Start
 
@@ -289,7 +303,7 @@ type Config struct {
 }
 
 // Create Vault client (supports Token, AppRole, Kubernetes, UserPass, LDAP auth)
-vaultClient, err := xconfigvault.New(&xconfigvault.Config{
+vaultClient, err := xconfigvault.New(ctx, &xconfigvault.Config{
     Address:    os.Getenv("VAULT_ADDR"),
     Auth:       xconfigvault.WithKubernetes("my-service-role"),
     SecretPath: "kv/myservice/config",
@@ -304,7 +318,7 @@ if err != nil {
 defer vaultClient.Close()
 
 cfg := &Config{}
-xc, err := xconfig.Load(cfg, xconfig.WithPlugins(vaultClient.Plugin()))
+xc, err := xconfig.Load(cfg, xconfig.WithPlugins(vaultClient.Plugin(ctx)))
 ```
 
 The Vault plugin:
@@ -319,8 +333,9 @@ The Vault plugin:
   grow the containers and create entries automatically. Pointer element types
   (`[]*T`, `map[string]*T`) are supported.
 
-The `vault:"true"` tag marks a field to be sourced from Vault. The `secret:"true"` tag is
-independent — it marks a field as sensitive (for masking in logs/docs).
+The `vault:"true"` tag selects the Vault provider. Add `secret:"true"` on the same
+leaf for [local profiles](docs/local.md). Usage and Markdown hide values for either
+tag. Application logs still need their own redaction.
 
 ### Background Config Refresh
 
@@ -606,7 +621,7 @@ fmt.Println(usage)
 | `default` | Default value for the field           | `default:"8080"`        |
 | `env`     | Environment variable name             | `env:"PORT"`            |
 | `flag`    | Command-line flag name                | `flag:"port"`           |
-| `secret`  | Marks field as sensitive (metadata)   | `secret:"true"`         |
+| `secret`  | Private leaf or literal secret key    | `secret:"true"`         |
 | `vault`   | Field sourced from HashiCorp Vault    | `vault:"true"`          |
 | `usage`   | Description for documentation/help    | `usage:"Server port"`   |
 | `xconfig` | Override field name in flat structure | `xconfig:"custom_name"` |
@@ -622,6 +637,7 @@ fmt.Println(usage)
 | **flag**           | Load values from command-line flags                           |
 | **loader**         | Load from configuration files (JSON, YAML, etc.)              |
 | **secret**         | Mark fields as sensitive, load from custom providers          |
+| **xconfiglocal**   | Encrypted local profiles, native credential stores and supervised sessions |
 | **validate**       | Validate configuration after loading                          |
 | **xconfigvault**   | HashiCorp Vault: batch loading, token renewal, retry, refresh |
 

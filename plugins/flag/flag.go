@@ -46,9 +46,12 @@ func Standard() plugins.Plugin {
 
 var _ plugins.Visitor = (*visitor)(nil)
 
+func (v *visitor) ProtectSecrets() { v.protect = true }
+
 type visitor struct {
-	fs   *flag.FlagSet
-	args []string
+	protect bool
+	fs      *flag.FlagSet
+	args    []string
 }
 
 func (v *visitor) Parse() error {
@@ -69,6 +72,9 @@ func (v *visitor) Visit(fields flat.Fields) error {
 	v.fs = fs
 
 	for _, f := range fields {
+		if v.protect && flat.Sensitive(f) {
+			continue
+		}
 		usage, _ := f.Tag("usage")
 
 		name, ok := f.Tag(tag)

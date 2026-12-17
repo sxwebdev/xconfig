@@ -10,6 +10,9 @@ import (
 
 func TestWorkspaceUsesEveryModule(t *testing.T) {
 	t.Chdir(t.TempDir())
+	if err := os.WriteFile("CHANGELOG.md", []byte("## v0.7.0 — 2026-12-17\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := workspace(); err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +25,7 @@ func TestWorkspaceUsesEveryModule(t *testing.T) {
 			t.Fatalf("workspace does not use %s:\n%s", module, data)
 		}
 	}
-	if strings.Contains(string(data), "replace") {
-		t.Fatalf("workspace replaces modules instead of using them:\n%s", data)
+	if !strings.Contains(string(data), prefix+"/cli/urfavecli v0.7.0 => ./cli/urfavecli") {
+		t.Fatalf("missing checkout pin:\n%s", data)
 	}
 }

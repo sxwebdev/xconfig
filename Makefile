@@ -1,7 +1,7 @@
 MODULES := . decoders/xconfigdotenv decoders/xconfigjson decoders/xconfigyaml \
-	sourcers/xconfigvault watchers/xconfigfsnotify tests/integration
+	sourcers/xconfigvault sourcers/xconfiglocal cli/urfavecli cmd/xconfig watchers/xconfigfsnotify tests/integration
 
-.PHONY: fmt workspace lint test all release-check release-snapshot
+.PHONY: build verify-install fmt workspace lint test all release-check release-snapshot
 
 fmt:
 	gofumpt -l -w .
@@ -25,3 +25,9 @@ release-check:
 
 release-snapshot:
 	goreleaser release --snapshot --clean
+
+build: workspace
+	go build -o build/xconfig ./cmd/xconfig
+
+verify-install:
+	go run tools/dev.go verify-install

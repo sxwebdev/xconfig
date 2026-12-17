@@ -2,13 +2,16 @@
 
 The repository holds several Go modules, released together under one version:
 
-| Directory                  | Module                                                |
-| -------------------------- | ----------------------------------------------------- |
+| Directory                  | Module                                                 |
+| -------------------------- | ------------------------------------------------------ |
 | `.`                        | `github.com/sxwebdev/xconfig`                          |
 | `decoders/xconfigdotenv`   | `github.com/sxwebdev/xconfig/decoders/xconfigdotenv`   |
 | `decoders/xconfigjson`     | `github.com/sxwebdev/xconfig/decoders/xconfigjson`     |
 | `decoders/xconfigyaml`     | `github.com/sxwebdev/xconfig/decoders/xconfigyaml`     |
 | `sourcers/xconfigvault`    | `github.com/sxwebdev/xconfig/sourcers/xconfigvault`    |
+| `sourcers/xconfiglocal`    | `github.com/sxwebdev/xconfig/sourcers/xconfiglocal`    |
+| `cli/urfavecli`            | `github.com/sxwebdev/xconfig/cli/urfavecli`            |
+| `cmd/xconfig`              | `github.com/sxwebdev/xconfig/cmd/xconfig`              |
 | `watchers/xconfigfsnotify` | `github.com/sxwebdev/xconfig/watchers/xconfigfsnotify` |
 
 `tests/integration` is a test module and is never published.
@@ -20,7 +23,9 @@ core require the version being prepared. They build against the checkout through
 generated, git-ignored workspace:
 
 ```bash
-make workspace   # writes go.work
+make workspace   # writes go.work with checkout pins for the upcoming version
+make build       # builds ./build/xconfig
+make verify-install # isolated go install from the checkout and cached dependencies
 make test        # go vet and go test -race in every module
 make lint        # golangci-lint in every module
 ```
@@ -29,8 +34,7 @@ make lint        # golangci-lint in every module
 
 1. Rename `## Unreleased` in [CHANGELOG.md](../CHANGELOG.md) to `## vX.Y.Z — YYYY-MM-DD`
    and add a new empty `## Unreleased` above it.
-2. Set `github.com/sxwebdev/xconfig vX.Y.Z` in every module that requires the core
-   (`sourcers/xconfigvault`, `watchers/xconfigfsnotify`).
+2. Update every internal module requirement to vX.Y.Z, including the nested CLI dependencies.
 3. Run the preflight:
 
    ```bash
@@ -52,7 +56,8 @@ workflow**, select **master**, and enter the version. The workflow:
 3. Checks that the previous root tag is older and an ancestor of the release commit, and
    validates the GoReleaser configuration with a snapshot.
 4. Pushes `vX.Y.Z` and `<module>/vX.Y.Z` for every published module in one atomic push.
-5. Publishes the GitHub Release with notes grouped by commit type.
+5. Publishes release notes, CLI archives for macOS and Linux on amd64 and arm64, and SHA-256 checksums. Run the full snapshot on macOS with CGO and Apple command line tools.
+6. Uses the repository secret `HOMEBREW_TAP_TOKEN` to open a formula update PR in `sxwebdev/homebrew-tap`. The tap workflow tests the release binaries. Once merged, install using `brew install sxwebdev/tap/xconfig`. If this step fails, retry the Homebrew job without moving tags.
 
 Tags are never force-pushed; a tag pointing to another commit stops the workflow. A
 failed run can be rerun on the same commit and reuses the tags it already pushed. Once

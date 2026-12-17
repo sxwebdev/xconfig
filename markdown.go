@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/sxwebdev/xconfig/flat"
 )
 
 const cellSeparator = "|"
@@ -41,6 +43,9 @@ func GenerateMarkdown(cfg any, opts ...Option) (string, error) {
 			envName = manager.options.envPrefix + "_" + envName
 		}
 
+		if name, ok := f.Tag("env"); ok && name != "" {
+			envName = flat.MakeEnvName(manager.options.envPrefix, name)
+		}
 		if eName, ok := f.Meta()["env"]; ok && eName != "" {
 			envName = eName
 		}
@@ -61,7 +66,7 @@ func GenerateMarkdown(cfg any, opts ...Option) (string, error) {
 			}
 		}
 
-		if _, ok := f.Tag("secret"); ok {
+		if privateField(f) || manager.options.protectAll {
 			isSecret = true
 		}
 
@@ -77,7 +82,7 @@ func GenerateMarkdown(cfg any, opts ...Option) (string, error) {
 			usage = val
 		}
 
-		if val, ok := f.Tag("example"); ok {
+		if val, ok := f.Tag("example"); ok && !isSecret {
 			example = val
 		}
 
