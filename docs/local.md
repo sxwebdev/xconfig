@@ -174,6 +174,10 @@ For repeated builds use `xconfig run -- air` or `xconfig shell`. Exit the shell
 to close its session. An IDE must start the service under the supervisor to
 participate. An unrelated terminal cannot join by copying the socket path.
 
+Since v0.7.1, pressing Ctrl+C in the terminal gives the supervised command
+up to two minutes to stop. If it exits successfully, `xconfig run` returns
+success. A failing command keeps its nonzero exit code.
+
 ## Load a profile in Go
 
 Install `github.com/sxwebdev/xconfig/sourcers/xconfiglocal` separately. The

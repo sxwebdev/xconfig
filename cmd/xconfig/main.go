@@ -16,7 +16,8 @@ import (
 var version string
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// Run handles terminal interrupts separately from supervisor termination.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
 	if err := app.Run(ctx, os.Args, os.Stdout, os.Stderr, binaryVersion(version, debug.ReadBuildInfo)); err != nil {
 		if child, ok := errors.AsType[*exec.ExitError](err); ok && child.ExitCode() > 0 {

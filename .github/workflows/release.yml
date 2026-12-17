@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Stable release version matching CHANGELOG.md (for example v0.7.0)'
+        description: 'Stable release version matching CHANGELOG.md (for example v0.7.1)'
         required: true
         type: string
 

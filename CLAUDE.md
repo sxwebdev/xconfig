@@ -16,7 +16,7 @@ Use `make tools` to warm the cache. For a deliberate upgrade, run
 ## Before every release
 
 Use the [release guide](docs/release.md) and check the following before tagging.
-For the upcoming release, the target is `v0.7.0`. Keep this example current.
+For the upcoming release, the target is `v0.7.1`. Keep this example current.
 
 1. Compare changes since the previous root tag with `CHANGELOG.md`. Record
    breaking changes, migration steps, security fixes, tools and user-facing
