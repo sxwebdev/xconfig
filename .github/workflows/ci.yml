@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -78,7 +78,7 @@ jobs:
           working-directory: ${{ matrix.module }}
 
   release-snapshot:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -103,6 +103,11 @@ jobs:
           tag="$(go run tools/release.go)"
           .github/homebrew/formula.sh "$tag" .artifacts/release/checksums.txt https://example.invalid > .artifacts/release/xconfig.rb
           ruby -c .artifacts/release/xconfig.rb
+          if [[ "$tag" == v0.7.0 ]]; then
+            grep -Fx '  revision 1' .artifacts/release/xconfig.rb
+          else
+            ! grep -E '^  revision |@REVISION@' .artifacts/release/xconfig.rb
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: release-snapshot
