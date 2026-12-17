@@ -8,7 +8,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"syscall"
+	"time"
 
 	adapter "github.com/sxwebdev/xconfig/cli/urfavecli"
 	local "github.com/sxwebdev/xconfig/sourcers/xconfiglocal"
@@ -57,7 +60,10 @@ func resolve(ctx context.Context, c *cli.Command) (adapter.Target, error) {
 	return adapter.Target{Runner: runner{m, id, remote}, Project: &id}, nil
 }
 
-func Run(ctx context.Context, args []string, out, errout io.Writer, version string) error {
+func Run(parent context.Context, args []string, out, errout io.Writer, version string) error {
+	ctx, stop := signal.NotifyContext(parent, os.Interrupt)
+	defer stop()
+
 	command, err := adapter.Command(adapter.Config{
 		Name: "xconfig", EnableGit: true, Resolve: resolve, EnableDestroy: true, ReadFile: readFile,
 		ReadSecret: func(ctx context.Context) (string, error) {
@@ -88,7 +94,7 @@ func Run(ctx context.Context, args []string, out, errout io.Writer, version stri
 				child.Stdin = os.Stdin
 				child.Stdout = out
 				child.Stderr = errout
-				return child.Run()
+				return runChild(parent, child, 2*time.Minute)
 			})
 		},
 	})
@@ -100,6 +106,26 @@ func Run(ctx context.Context, args []string, out, errout io.Writer, version stri
 	command.ErrWriter = errout
 	command.ExitErrHandler = func(context.Context, *cli.Command, error) {}
 	return command.Run(ctx, args)
+}
+
+// The terminal delivers Ctrl+C to the whole foreground process group. Sending
+// another signal can force a service out of its graceful shutdown. A SIGTERM
+// addressed only to xconfig, on the other hand, needs forwarding.
+func runChild(parent context.Context, child *exec.Cmd, grace time.Duration) error {
+	child.WaitDelay = grace
+	child.Cancel = func() error {
+		if parent.Err() != nil {
+			return child.Process.Signal(syscall.SIGTERM)
+		}
+		return nil
+	}
+	err := child.Run()
+	// CommandContext reports cancellation even when the child drained and
+	// exited successfully. Preserve startup errors and unsuccessful exits.
+	if errors.Is(err, context.Canceled) && child.ProcessState != nil && child.ProcessState.Success() {
+		return nil
+	}
+	return err
 }
 
 var errTerminal = errors.New("set requires an interactive terminal")
