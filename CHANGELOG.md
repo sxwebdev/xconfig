@@ -43,6 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Use `make fmt`, `make fmt-check` and `make vuln` for the same tools as CI.
 - Build release snapshots and validate the Homebrew formula against the
   version in this changelog.
+- Wait for file watcher registration in tests before replacing configuration
+  files, so the checks exercise the rename itself on macOS and Linux.
 
 ### Fixed
 
