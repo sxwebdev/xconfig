@@ -102,10 +102,16 @@ jobs:
           tag="$(go run tools/release.go)"
           .github/homebrew/formula.sh "$tag" .artifacts/release/checksums.txt https://example.invalid > .artifacts/release/xconfig.rb
           ruby -c .artifacts/release/xconfig.rb
+          # brew audit rejects an explicit version already present in the archive URL.
+          if grep -Eq '^[[:space:]]*version[[:space:]]' .artifacts/release/xconfig.rb; then
+            echo "::error::Let Homebrew infer the version from the release URL"
+            exit 1
+          fi
           if [[ "$tag" == v0.7.0 ]]; then
             grep -Fx '  revision 1' .artifacts/release/xconfig.rb
-          else
-            ! grep -E '^  revision |@REVISION@' .artifacts/release/xconfig.rb
+          elif grep -E '^  revision |@REVISION@' .artifacts/release/xconfig.rb; then
+            echo "::error::Only the 0.7.0 binary formula needs a revision"
+            exit 1
           fi
       - uses: actions/upload-artifact@v7
         with:
