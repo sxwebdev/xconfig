@@ -2,7 +2,7 @@
 # Prints the Homebrew formula of a release, from formula.rb.tmpl and the
 # release's checksums.txt:
 #
-#   formula.sh v0.7.0 checksums.txt https://github.com/sxwebdev/xconfig/releases/download/v0.7.0
+#   formula.sh v0.7.1 checksums.txt https://github.com/sxwebdev/xconfig/releases/download/v0.7.1
 set -euo pipefail
 
 name=xconfig

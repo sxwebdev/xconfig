@@ -29,13 +29,13 @@ the application's xconfig modules. For an existing pinned service, substitute
 its compatible version. Add only the local provider to the application module.
 
 ```sh
-go get github.com/sxwebdev/xconfig/sourcers/xconfiglocal@v0.7.0
+go get github.com/sxwebdev/xconfig/sourcers/xconfiglocal@v0.7.1
 ```
 
 Install the standalone CLI separately. Choose one method after publication.
 
 ```sh
-go install github.com/sxwebdev/xconfig/cmd/xconfig@v0.7.0
+go install github.com/sxwebdev/xconfig/cmd/xconfig@v0.7.1
 ```
 
 ```sh

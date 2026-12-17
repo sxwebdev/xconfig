@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## v0.7.1 — 2026-12-18
+
+### Patch release
+
+- After Ctrl+C, `xconfig run` gives the supervised command up to two minutes
+  to shut down. A clean shutdown returns success without an error message.
+  Nonzero command exit codes are preserved.
+- Homebrew infers the CLI version from the archive URLs, so the generated
+  formula passes the tap audit.
+
 ## v0.7.0 — 2026-12-18
 
 ### Breaking changes
