@@ -32,6 +32,10 @@ Package `sourcers/xconfigvault` provides a HashiCorp Vault integration for xconf
 
 Import: `github.com/sxwebdev/xconfig/sourcers/xconfigvault`
 
+For development without a Vault server, use [local profiles](local.md).
+Keep `vault:"true"` on production leaves and add `secret:"true"` to the same
+leaves for local use. A Vault namespace and a local Git namespace are independent.
+
 ## Installation
 
 ```bash
@@ -116,19 +120,22 @@ The vault key is derived from the `env` tag value if present, otherwise from `En
 ### Usage
 
 ```go
-client, err := xconfigvault.New(&xconfigvault.Config{
+client, err := xconfigvault.New(ctx, &xconfigvault.Config{
     Address:    os.Getenv("VAULT_ADDR"),
     Auth:       xconfigvault.WithKubernetes("my-service-role"),
     SecretPath: "kv/myservice/config",
     Metrics:    metricsCallback,
 })
+if err != nil {
+    return err
+}
 defer client.Close()
 
 var cfg Config
-xc, err := xconfig.Load(&cfg, xconfig.WithPlugins(client.Plugin()))
+xc, err := xconfig.Load(&cfg, xconfig.WithPlugins(client.Plugin(ctx)))
 ```
 
-VaultPlugin runs last in the plugin chain and has **maximum priority** over all other sources.
+Register the Vault plugin after the public sources and before validation.
 
 ### How it works
 
@@ -199,7 +206,7 @@ type MetricsCallback interface {
 metrics := xconfigvault.MetricsFunc(func(e xconfigvault.Event) {
     promCounter.WithLabelValues("myservice", string(e.Type)).Inc()
     if e.Error != nil {
-        slog.Error("vault event", "type", e.Type, "err", e.Error)
+        slog.Error("vault event", "type", e.Type)
     }
 })
 ```
@@ -231,10 +238,10 @@ defer xc.StopRefresh()
 go func() {
     for result := range results {
         if result.Err != nil {
-            slog.Error("config refresh failed", "error", result.Err)
+            slog.Error("config refresh failed")
         }
-        for _, warning := range result.Warnings {
-            slog.Warn("config refresh warning", "warning", warning)
+        if len(result.Warnings) > 0 {
+            slog.Warn("config refresh warnings", "count", len(result.Warnings))
         }
         if !result.Published {
             continue
@@ -302,7 +309,7 @@ type TLSConfig struct {
 
 ## Environment-based setup
 
-`NewFromEnv()` reads from standard Vault environment variables:
+`NewFromEnv(ctx)` reads from standard Vault environment variables:
 
 | Variable            | Description            |
 | ------------------- | ---------------------- |
@@ -313,12 +320,12 @@ type TLSConfig struct {
 | `VAULT_SKIP_VERIFY` | Skip TLS verification  |
 
 ```go
-client, err := xconfigvault.NewFromEnv()
+client, err := xconfigvault.NewFromEnv(ctx)
 ```
 
 ## Watcher
 
-The watcher monitors specific secrets for changes and triggers callbacks. Use `client.Watch()`
+The watcher monitors specific secrets for changes and triggers callbacks. Use `client.Watch(ctx, opts)`
 to start watching paths. The watcher runs in a background goroutine and checks for changes
 based on the configured `RefreshInterval`.
 
@@ -329,10 +336,14 @@ For most use cases, prefer VaultPlugin + `StartRefresh()` over the low-level wat
 The Vault client can be used without xconfig for direct secret access:
 
 ```go
-client, err := xconfigvault.New(&xconfigvault.Config{
+client, err := xconfigvault.New(ctx, &xconfigvault.Config{
     Address: "https://vault:8200",
-    Auth:    xconfigvault.WithToken("s.xxx"),
+    Auth:    xconfigvault.WithToken(os.Getenv("VAULT_TOKEN")),
 })
+if err != nil {
+    return err
+}
+defer client.Close()
 
 // Single key
 val, err := client.Get(ctx, "secret/myapp/config#db_password")
@@ -341,7 +352,7 @@ val, err := client.Get(ctx, "secret/myapp/config#db_password")
 secrets, err := client.GetMap(ctx, "secret/myapp/config")
 
 // Sourcer for plugins/secret (legacy)
-sourcer := client.Sourcer()
+sourcer := client.Sourcer(ctx)
 ```
 
 ## Error handling

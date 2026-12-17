@@ -1,28 +1,31 @@
 ---
 name: xconfig
 description: >-
-  Go configuration management library (github.com/sxwebdev/xconfig) with plugin-based
-  architecture, struct tags, and multi-source loading. Use this skill whenever working in
-  the xconfig codebase — editing plugins, decoders, flat field processing, loaders, or
-  tests. Also triggers when code imports "xconfig", "sxwebdev/xconfig", or references
-  xconfig.Load, xconfig.Custom, flat.View, flat.Fields, plugins.Plugin, plugins.Walker,
-  plugins.Visitor, plugins.Refreshable, plugins.FieldChange, loader.NewLoader, secret.New,
-  validate.New, defaults, customdefaults, env, flag plugins, xconfigyaml, xconfigdotenv,
-  xconfigvault, VaultPlugin, MetricsCallback, StartRefresh, StopRefresh, or GenerateMarkdown.
-  Applies when the user mentions Go config management, struct tag configuration, environment
-  variable loading, config file parsing, secret providers, vault integration, token renewal,
-  background config refresh, config validation, or documentation generation in the context
-  of this library.
-user-invocable: true
+  Configure Go services with github.com/sxwebdev/xconfig or maintain the library.
+  Use for xconfig plugins, struct tags, loaders, refresh, validation and docs.
+  Use for setting up xconfiglocal, the xconfig CLI, macOS Keychain or Linux Secret
+  Service, moving development secrets out of .env or YAML while keeping Vault in
+  production, Git project selection and safe AI-assisted configuration.
 license: MIT
 metadata:
   author: "sxwebdev"
-  version: "1.1.0"
+  version: "1.2.0"
   repo: "github.com/sxwebdev/xconfig"
 allowed-tools: Read Edit Write Glob Grep Agent AskUserQuestion
 ---
 
 # xconfig — Go Configuration Management Library
+
+## Start here
+
+- For local secrets, private configuration, CLI installation or migration, follow
+  [Encrypted local profiles](references/local.md) before inspecting the service.
+  Use Go types and sanctioned example files to infer key names. Keep real inputs,
+  credentials, key stores and trusted sessions outside the agent's context.
+  Check that a trusted hot reloader cannot execute agent edits before review.
+- For production Vault integration, see [Vault](references/vault.md). Keep the
+  service's explicit environment selection and existing production auth policy.
+- For signatures and options, see the [API reference](references/api.md).
 
 ## Overview
 
@@ -43,6 +46,9 @@ either `Walker` (receives the whole struct) or `Visitor` (receives flattened fie
 xconfig.go          — Config interface, Custom(), config struct, Parse()
 load.go             — Load() convenience function, wires standard plugins
 options.go          — Option type and With* functional options
+protected.go        — Guard public files and SetDefaults in protected mode
+cmd/xconfig/        — Standalone CLI, Git selection, imports and supervised launch
+cli/urfavecli/      — Embeddable urfave/cli v3 command tree in its own Go module
 watch.go            — FileWatcher, config file reload (WithWatchFiles)
 usage.go            — Usage() text output
 markdown.go         — GenerateMarkdown() table output
@@ -68,6 +74,7 @@ decoders/
   xconfigjson/      — JSON decoder (encoding/json)
 
 sourcers/
+  xconfiglocal/     — Encrypted local storage, native key stores and session client
   xconfigvault/     — HashiCorp Vault plugin with batch loading, token renewal,
                       auto-retry, metrics callback, VaultPlugin (Visitor+Refreshable)
 
@@ -87,7 +94,9 @@ watchers/
 6. **flag** — overrides from CLI flags
 7. **user plugins** — any plugins passed via `WithPlugins()`
 
-Later sources override earlier ones. This means: vault > flags > env > defaults > files > SetDefaults().
+User plugins execute in registration order. Register one secret provider for each
+environment and put validation last. Local profiles automatically protect tagged
+leaves from ordinary sources. See [local setup](references/local.md) for all-fields mode.
 
 ### Background refresh
 
@@ -117,7 +126,7 @@ progress and is restored when a reload is rejected. See `watch.go`.
 | `default`  | defaults     | Default value                         | `default:"8080"`        |
 | `env`      | env          | Environment variable name             | `env:"PORT"`            |
 | `flag`     | flag         | CLI flag name                         | `flag:"port"`           |
-| `secret`   | secret       | Marks field as secret (metadata)      | `secret:"true"`         |
+| `secret`   | xconfiglocal | Select a private leaf or exact key     | `secret:"true"`         |
 | `vault`    | xconfigvault | Field sourced from Vault              | `vault:"true"`          |
 | `usage`    | usage        | Help/doc description                  | `usage:"Server port"`   |
 | `xconfig`  | flat         | Override field name in flat structure | `xconfig:"custom_name"` |
@@ -158,6 +167,9 @@ Both plugins are `Walker` + `Visitor`. In `Parse()` they fetch their key source
 `ExpandContainersFromKeys`, re-flatten with `flat.View`, then apply values to the
 relevant fields (all leaves for env; only `vault:"true"`-tagged leaves for Vault).
 
+The local plugin and protected env plugin use `flat.ExpandSelectedContainers`
+to select eligible leaves and limit slice indices to 4095.
+
 Supported patterns:
 
 - `[]Struct` / `[]*Struct` — keys `<PREFIX>_<N>_<FIELD>` grow the slice to `N+1`.
@@ -192,7 +204,7 @@ anchors the full env name, prepended only with the global plugin prefix.
 2. Register a unique struct tag via `plugins.RegisterTag("consul")` in `init()`.
 3. Implement `plugins.Visitor` (Visit collects tagged fields, Parse batch-loads values).
 4. Optionally implement `plugins.Refreshable` for background config updates.
-5. Wire via `xconfig.WithPlugins(mySourcer.Plugin())`.
+5. Wire via `xconfig.WithPlugins(mySourcer.Plugin(ctx))`.
 6. See `sourcers/xconfigvault/` for a full implementation with batch loading, token renewal,
    auto-retry, metrics callback, and Refreshable support.
 
@@ -227,7 +239,7 @@ type Config struct {
     APIKey     string `vault:"true" env:"API_KEY" secret:"true"`
 }
 
-client, err := xconfigvault.New(&xconfigvault.Config{
+client, err := xconfigvault.New(ctx, &xconfigvault.Config{
     Address:    "https://vault.example.com:8200",
     Auth:       xconfigvault.WithKubernetes("my-service-role"),
     SecretPath: "kv/myservice/config",
@@ -235,10 +247,16 @@ client, err := xconfigvault.New(&xconfigvault.Config{
         promCounter.WithLabelValues(string(e.Type)).Inc()
     }),
 })
+if err != nil {
+    return err
+}
 defer client.Close()
 
 var cfg Config
-xc, err := xconfig.Load(&cfg, xconfig.WithPlugins(client.Plugin()))
+xc, err := xconfig.Load(&cfg, xconfig.WithPlugins(client.Plugin(ctx)))
+if err != nil {
+    return err
+}
 
 // Background refresh — detects secret rotation in Vault.
 results, err := xc.StartRefresh(ctx, time.Minute)
@@ -248,10 +266,10 @@ if err != nil {
 go func() {
     for result := range results {
         if result.Err != nil {
-            slog.Error("config refresh failed", "error", result.Err)
+            slog.Error("config refresh failed")
         }
-        for _, warning := range result.Warnings {
-            slog.Warn("config refresh warning", "warning", warning)
+        if len(result.Warnings) > 0 {
+            slog.Warn("config refresh warnings", "count", len(result.Warnings))
         }
         if !result.Published {
             continue
@@ -377,14 +395,14 @@ func (p *httpPlugin) Parse() error {
 
 ## Key principles
 
-- **Plugin order matters.** Later plugins override earlier ones. Vault plugin runs last and has maximum priority. Understand the loading chain before modifying `load.go` to avoid subtle precedence bugs.
+- **Plugin order matters.** Later plugins override earlier ones. Register validation after the selected provider. Understand the loading chain before modifying `load.go` to avoid subtle precedence bugs.
 - **Visitor vs Walker.** Use Visitor when you need flat field access with metadata (env, flags, secrets). Use Walker when you need the raw struct (file loading, custom defaults). A plugin can implement both.
 - **Refreshable is generic.** Any plugin can implement `plugins.Refreshable`. Its `Refresh(ctx, target)` method receives a private working copy and reports only changes made during that call. Compare against `target` rather than advancing a private baseline: failed cycles are discarded without a commit callback, so the same source change must be detectable again. Fatal errors discard the cycle; warnings allow valid sibling fields to publish. This is not vault-specific.
 - **Snapshots are the runtime API.** Plugins mutate private staging state. Application readers use `Config.Snapshot()` or `xconfig.Snapshot[T]`; never retain plugin fields or expect the original `Load` target to change after refresh.
 - **Shared dependencies are explicit.** Config-data pointers are deep-cloned even when their types come from another package. Use `xconfig_shared:"true"` only for intentionally shared objects that are safe for concurrent use.
 - **Notifications never control progress.** `StartRefresh` uses a bounded latest-state queue. An ignored or slow result consumer cannot stop refresh; async coalescing retains at most 16 warnings and the first/latest errors. Inspect `RefreshResult.Dropped` and always resnapshot after `Published=true`.
-- **Vault tag is separate from secret tag.** `vault:"true"` marks a field to be sourced from Vault. `secret:"true"` marks a field as sensitive (for masking/docs). They are independent — a field can have both, one, or neither.
-- **Vault key derivation.** VaultPlugin uses `f.Meta()["env"]` (set by the env plugin) as the vault key if available, otherwise `f.EnvName()`. This means vault keys should match env var names.
+- Use `vault:"true"` for Vault and `secret:"true"` for the local provider. A shared leaf can have both. The legacy `secret.New` treats every nonempty tag as a literal key, including `true`. Keep it out of the local chain.
+- Generate documentation from a fresh value with `WithOfflineDocumentation()`. Tags do not redact arbitrary application logs.
 - **Zero-value semantics.** The defaults plugin only sets fields that are zero-valued. If a file loader sets a field, defaults won't overwrite it. This is intentional — don't change this behavior.
 - **Tag registration prevents collisions.** Always call `plugins.RegisterTag()` in `init()` for new tags. This panics at startup if two plugins claim the same tag, catching errors early.
 - **Map sync callback.** Map struct values are copied for addressability. After `field.Set()`, the `mapSync` callback writes the copy back to the map. Never remove this mechanism — it's required for map-based config to work.

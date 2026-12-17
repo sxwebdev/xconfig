@@ -137,6 +137,23 @@
 //	    c.Port = 8080
 //	}
 //
+// # Encrypted local profiles
+//
+// The optional github.com/sxwebdev/xconfig/sourcers/xconfiglocal module reads
+// fields tagged secret:"true" in a trusted process started by xconfig run.
+// Initialize a profile with xconfig init and enter values with xconfig set.
+// A service can use the same fields with the Vault plugin in production.
+//
+//	client, err := xconfiglocal.NewFromSession()
+//	if err != nil {
+//	    return err
+//	}
+//	defer client.Close()
+//	xc, err := xconfig.Load(&Config{}, xconfig.WithPlugins(client.Plugin(ctx)))
+//
+// Keep the client open throughout refresh. Use [WithOfflineDocumentation]
+// with a fresh struct to document the schema without opening external providers.
+//
 // # HashiCorp Vault Integration
 //
 // Use the vault plugin to load secrets from HashiCorp Vault with automatic token renewal,
@@ -149,19 +166,22 @@
 //	    APIKey     string `vault:"true" env:"API_KEY" secret:"true"`
 //	}
 //
-//	vaultClient, err := xconfigvault.New(&xconfigvault.Config{
+//	vaultClient, err := xconfigvault.New(ctx, &xconfigvault.Config{
 //	    Address:    os.Getenv("VAULT_ADDR"),
 //	    Auth:       xconfigvault.WithKubernetes("my-service-role"),
 //	    SecretPath: "kv/myservice/config",
 //	})
+//	if err != nil {
+//	    return err
+//	}
 //	defer vaultClient.Close()
 //
 //	cfg := &Config{}
-//	xc, err := xconfig.Load(cfg, xconfig.WithPlugins(vaultClient.Plugin()))
+//	xc, err := xconfig.Load(cfg, xconfig.WithPlugins(vaultClient.Plugin(ctx)))
 //
-// The vault plugin runs last and has maximum priority over all other sources.
-// Use vault:"true" to mark fields sourced from Vault. The secret:"true" tag is
-// independent — it marks a field as sensitive (for masking in logs/docs).
+// Use vault:"true" to mark fields sourced from Vault. Register the provider
+// after public sources and before validation. Usage and Markdown omit values
+// for fields tagged with vault:"true" or secret.
 //
 // # Background Config Refresh
 //
@@ -254,7 +274,7 @@
 //   - default: Default value for the field
 //   - env: Environment variable name
 //   - flag: Command-line flag name
-//   - secret: Marks field as sensitive (metadata for masking/docs)
+//   - secret: Select a private leaf or a literal key for local profiles
 //   - vault: Field sourced from HashiCorp Vault (vault:"true")
 //   - usage: Description for documentation and help text
 //   - xconfig: Override field name in flat structure

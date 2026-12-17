@@ -20,6 +20,9 @@ dependencies and shell startup files before running them with real credentials.
 
 **Running modified code in a trusted process gives it access to the secrets.**
 Keep agents, unreviewed tests and IDE extensions outside that process tree.
+Stop supervised hot reloaders such as Air before letting an agent edit watched
+files, or run them from a reviewed checkout the agent cannot modify. A rebuild
+can execute the edits with credentials even across separate terminals.
 Use OS isolation or a separate account to deny access to credential services,
 profile files, sockets and debugging. Avoid passing credentials to an agent
 through its environment, terminal history or logs. Encryption protects stored
