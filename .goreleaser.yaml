@@ -31,9 +31,9 @@ builds:
     ldflags:
       - -s -w -X main.version={{ if .IsSnapshot }}v{{ .Version }}{{ else }}{{ .Tag }}{{ end }}
 
-# A snapshot gets a plain X.Y.Z, so that CI can make the Homebrew formula from it.
+# GORELEASER_CURRENT_TAG comes from the validated changelog, including for snapshots.
 snapshot:
-  version_template: "{{ incpatch .Version }}"
+  version_template: "{{ .Version }}"
 
 archives:
   - id: xconfig

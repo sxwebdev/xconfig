@@ -57,6 +57,7 @@ func releaseFixture(t *testing.T) string {
 		writeFixture(t, dir, filepath.Join(module, "go.mod"), manifest)
 		writeFixture(t, dir, filepath.Join(module, "LICENSE"), "MIT\n")
 	}
+	writeFixture(t, dir, "tests/integration/go.mod", "module "+modulePrefix+"/tests/integration\n\ngo 1.27.0\n\nrequire "+modulePrefix+" v0.1.0\nreplace "+modulePrefix+" => ../..\n")
 	return dir
 }
 
@@ -72,7 +73,7 @@ func writeFixture(t *testing.T, dir, name, contents string) {
 }
 
 func TestPrepareRelease(t *testing.T) {
-	for _, change := range []string{"valid", "manifest_path", "dependency", "replace", "license", "missing_changelog", "invalid_manifest"} {
+	for _, change := range []string{"valid", "manifest_path", "dependency", "stale_integration_dependency", "replace", "license", "missing_changelog", "invalid_manifest"} {
 		t.Run(change, func(t *testing.T) {
 			dir := releaseFixture(t)
 			manifest := "module " + modulePrefix + "/sourcers/xconfigvault\n\ngo 1.27.0\n\nrequire " + modulePrefix + " v0.1.0\n"
@@ -81,6 +82,8 @@ func TestPrepareRelease(t *testing.T) {
 				manifest = strings.Replace(manifest, "/sourcers/xconfigvault", "/wrong", 1)
 			case "dependency":
 				manifest = strings.Replace(manifest, "v0.1.0", "v0.0.1", 1)
+			case "stale_integration_dependency":
+				writeFixture(t, dir, "tests/integration/go.mod", "module "+modulePrefix+"/tests/integration\n\ngo 1.27.0\n\nrequire "+modulePrefix+"/decoders/xconfigjson v0.0.0\n")
 			case "replace":
 				manifest += "\nreplace " + modulePrefix + " => ../..\n"
 			case "license":

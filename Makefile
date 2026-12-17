@@ -49,7 +49,8 @@ release-check:
 	goreleaser check
 
 release-snapshot:
-	goreleaser release --snapshot --clean
+	@tag="$$(go run tools/release.go)" && \
+	GORELEASER_CURRENT_TAG="$$tag" goreleaser release --snapshot --clean --parallelism 2
 
 build: workspace
 	go build -o build/xconfig ./cmd/xconfig

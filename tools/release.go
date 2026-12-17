@@ -18,7 +18,10 @@ import (
 	"time"
 )
 
-const modulePrefix = "github.com/sxwebdev/xconfig"
+const (
+	modulePrefix      = "github.com/sxwebdev/xconfig"
+	integrationModule = "tests/integration"
+)
 
 var (
 	releaseModules = []string{
@@ -69,7 +72,9 @@ func prepareRelease(ctx context.Context, dir, requested string) (string, string,
 	if err != nil {
 		return "", "", err
 	}
-	for _, module := range releaseModules {
+	// Integration tests use local replacements but their requirements must
+	// still track this release. Only published modules receive tags.
+	for _, module := range append(releaseModules, integrationModule) {
 		path := filepath.Join(dir, module)
 		data, err := command(ctx, path, "go", "mod", "edit", "-json")
 		if err != nil {
@@ -87,8 +92,8 @@ func prepareRelease(ctx context.Context, dir, requested string) (string, string,
 		if module != "." {
 			name += "/" + module
 		}
-		if manifest.Module.Path != name || len(manifest.Replace) != 0 {
-			return "", "", fmt.Errorf("invalid published manifest: %s", module)
+		if manifest.Module.Path != name || (module != integrationModule && len(manifest.Replace) != 0) {
+			return "", "", fmt.Errorf("invalid module manifest: %s", module)
 		}
 		for _, dep := range manifest.Require {
 			if dep.Path == modulePrefix || strings.HasPrefix(dep.Path, modulePrefix+"/") {
@@ -96,6 +101,9 @@ func prepareRelease(ctx context.Context, dir, requested string) (string, string,
 					return "", "", fmt.Errorf("%s requires %s %s; release requires %s", module, dep.Path, dep.Version, version)
 				}
 			}
+		}
+		if module == integrationModule {
+			continue
 		}
 		if _, err := os.Stat(filepath.Join(path, "LICENSE")); err != nil {
 			return "", "", err

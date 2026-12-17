@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Stable release version matching CHANGELOG.md (for example v0.1.0)'
+        description: 'Stable release version matching CHANGELOG.md (for example v0.7.0)'
         required: true
         type: string
 
@@ -85,7 +85,7 @@ jobs:
       - name: Publish coordinated module tags
         run: go run tools/release.go --version "$RELEASE_VERSION" --push-tags
       - name: Publish GitHub Release
-        run: goreleaser release --clean
+        run: goreleaser release --clean --release-notes .artifacts/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v7

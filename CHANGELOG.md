@@ -6,18 +6,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
-## v0.7.0 — 2026-12-17
+## v0.7.0 — 2026-12-18
 
-- Require Go 1.27.0 or newer for all modules.
-- Move JSON handling to `encoding/json/v2` and remove the external JSON dependency. Keys now match case-sensitively, duplicate keys and invalid UTF-8 are rejected, and `null` resets scalars. See the [migration notes](README.md#loading-from-configuration-files).
-- Preserve the exact digits of JSON numbers when importing credentials with the CLI.
-- Fix Vault watcher startup and shutdown deadlocks and stop the previous watcher on replacement.
-- Use default Vault polling intervals when a partial configuration omits them.
-- Handle named string map keys and reject overflowing slice indices and invalid nested fields in the dotenv decoder.
+### Breaking changes
+
+- All modules require Go 1.27.0 or later.
+- The JSON decoder uses `encoding/json/v2`. Keys match case-sensitively,
+  duplicate keys and invalid UTF-8 are rejected, and `null` resets scalars.
+  Use base64 strings for byte arrays and the exact length for other fixed
+  arrays. Numeric `time.Duration` values still use nanoseconds.
+  See the [JSON migration notes](https://github.com/sxwebdev/xconfig/blob/v0.7.0/README.md#loading-from-configuration-files).
+
+### Added
+
+- Store encrypted development profiles outside the checkout with
+  `xconfiglocal`, macOS Keychain or Linux Secret Service. Use `xconfig run`
+  to provide a session to a service without copying secrets into its environment.
+- Install the standalone CLI with Go or Homebrew, or embed the urfave/cli v3
+  adapter. The core library keeps zero external dependencies.
+- Bind profiles to the Git host and full repository path, including nested
+  groups. Use an explicit namespace for projects without a remote.
+- Mark protected fields with `secret:"true"` and generate configuration
+  documentation offline. The [xconfig skill](https://github.com/sxwebdev/xconfig/tree/v0.7.0/skills/xconfig)
+  covers local setup with AI agents.
+
+### Security
+
+- Update 12 dependencies, including the versions of `x/crypto` and `x/text`
+  used by integration tests. This clears five module advisories. The affected
+  packages were outside the project's import graph.
+- Scan workspace modules and tests with `govulncheck` on Linux and macOS in CI.
+
+### Changed
+
+- Pin `gofumpt` and `govulncheck` in a separate development module.
+  Use `make fmt`, `make fmt-check` and `make vuln` for the same tools as CI.
+- Build release snapshots and validate the Homebrew formula against the
+  version in this changelog.
+
+### Fixed
+
+- Preserve the exact digits of large JSON numbers during CLI imports.
+- Prevent Vault watcher deadlocks, stop replaced watchers and keep new
+  callbacks active after cancellation. Use default polling intervals when omitted.
+- Handle named string map keys and reject overflowing slice indices and
+  invalid nested fields in the dotenv decoder.
 - Skip unexported fields during validation to avoid a reflection panic.
-- Add encrypted local profiles, a session-aware Go plugin and a standalone xconfig CLI with an embeddable urfave/cli v3 adapter.
-- Bind local profiles to the Git host and full repository path, with optional manual namespaces and a session client that needs no project settings.
-- Add protected secret fields and offline documentation generation.
 
 ## v0.6.1 — 2026-12-17
 

@@ -51,7 +51,7 @@ and review any formatting changes.
 
 1. Rename `## Unreleased` in [CHANGELOG.md](../CHANGELOG.md) to `## vX.Y.Z — YYYY-MM-DD`
    and add a new empty `## Unreleased` above it.
-2. Update every internal module requirement to vX.Y.Z, including the nested CLI dependencies.
+2. Update every internal module requirement to vX.Y.Z, including the CLI and the local requirements in `tests/integration`.
 3. Run the preflight:
 
    ```bash
@@ -60,8 +60,8 @@ and review any formatting changes.
    ```
 
    `go run tools/release.go` checks the latest changelog entry, its notes, module paths,
-   matching core versions, the absence of `replace` directives, and a `LICENSE` in every
-   module. Only stable `v0.x.y` and `v1.x.y` versions are supported.
+   matching internal versions, and a `LICENSE` and no `replace` directives in each
+   published module. Snapshots use the version in the changelog. Only stable `v0.x.y` and `v1.x.y` versions are supported.
 
 ## Publishing
 
@@ -73,7 +73,7 @@ workflow**, select **master**, and enter the version. The workflow:
 3. Checks that the previous root tag is older and an ancestor of the release commit, and
    validates the GoReleaser configuration with a snapshot.
 4. Pushes `vX.Y.Z` and `<module>/vX.Y.Z` for every published module in one atomic push.
-5. Publishes release notes, CLI archives for macOS and Linux on amd64 and arm64, and SHA-256 checksums. Run the full snapshot on macOS with CGO and Apple command line tools.
+5. Publishes the matching changelog section as release notes, CLI archives for macOS and Linux on amd64 and arm64, and SHA-256 checksums. Run the full snapshot on macOS with CGO and Apple command line tools.
 6. Uses the repository secret `HOMEBREW_TAP_TOKEN` to open a formula update PR in `sxwebdev/homebrew-tap`. The tap workflow tests the release binaries. Once merged, install using `brew install sxwebdev/tap/xconfig`. If this step fails, retry the Homebrew job without moving tags.
 
 Tags are never force-pushed; a tag pointing to another commit stops the workflow. A
