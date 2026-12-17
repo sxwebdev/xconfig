@@ -1,6 +1,7 @@
 package flat
 
 import (
+	"errors"
 	"reflect"
 	"strconv"
 	"strings"
@@ -26,11 +27,17 @@ import (
 // globalPrefix is uppercased and prepended (with an underscore) to all
 // top-level field env names. Pass "" if not using a prefix.
 func ExpandContainersFromKeys(conf any, globalPrefix string, keys []string) (map[string]string, error) {
+	return expansion{}.expand(conf, globalPrefix, keys)
+}
+
+type expansion struct{ protected bool }
+
+func (e expansion) expand(conf any, globalPrefix string, keys []string) (map[string]string, error) {
 	nameMap := make(map[string]string, 32)
 	if conf == nil {
 		return nameMap, nil
 	}
-	if err := walkAndExpand(reflect.ValueOf(conf), "", "", false, globalPrefix, keys, nameMap); err != nil {
+	if err := e.walkAndExpand(reflect.ValueOf(conf), "", "", false, globalPrefix, keys, nameMap); err != nil {
 		return nil, err
 	}
 	return nameMap, nil
@@ -47,7 +54,7 @@ func MakeEnvName(globalPrefix, name string) string {
 	return name
 }
 
-func walkAndExpand(rs reflect.Value, pathPrefix, envPrefix string, inContainer bool, globalPrefix string, keys []string, nameMap map[string]string) error {
+func (e expansion) walkAndExpand(rs reflect.Value, pathPrefix, envPrefix string, inContainer bool, globalPrefix string, keys []string, nameMap map[string]string) error {
 	for rs.Kind() == reflect.Pointer || rs.Kind() == reflect.Interface {
 		if rs.IsNil() {
 			return nil
@@ -80,7 +87,7 @@ func walkAndExpand(rs reflect.Value, pathPrefix, envPrefix string, inContainer b
 
 		switch fv.Kind() {
 		case reflect.Struct:
-			if err := walkAndExpand(fv, fieldPath, fieldEnv, inContainer, globalPrefix, keys, nameMap); err != nil {
+			if err := e.walkAndExpand(fv, fieldPath, fieldEnv, inContainer, globalPrefix, keys, nameMap); err != nil {
 				return err
 			}
 
@@ -98,6 +105,11 @@ func walkAndExpand(rs reflect.Value, pathPrefix, envPrefix string, inContainer b
 			}
 
 			maxIdx := scanSliceMaxIndex(fieldEnv, keys)
+			// A key selected for a different field can share this prefix.
+			// Enforce the bound here, before incrementing or allocating.
+			if e.protected && maxIdx >= 4096 {
+				return errors.New("flat: excessive slice index")
+			}
 			curLen := fv.Len()
 			if maxIdx >= 0 && maxIdx+1 > curLen {
 				target := maxIdx + 1
@@ -121,7 +133,7 @@ func walkAndExpand(rs reflect.Value, pathPrefix, envPrefix string, inContainer b
 				}
 				idxPath := fieldPath + "." + strconv.Itoa(j)
 				idxEnv := fieldEnv + "_" + strconv.Itoa(j)
-				if err := walkAndExpand(elem, idxPath, idxEnv, true, globalPrefix, keys, nameMap); err != nil {
+				if err := e.walkAndExpand(elem, idxPath, idxEnv, true, globalPrefix, keys, nameMap); err != nil {
 					return err
 				}
 			}
@@ -145,7 +157,7 @@ func walkAndExpand(rs reflect.Value, pathPrefix, envPrefix string, inContainer b
 				continue
 			}
 
-			if err := expandStructMap(fv, fieldPath, fieldEnv, innerType, isPtr, globalPrefix, keys, nameMap); err != nil {
+			if err := e.expandStructMap(fv, fieldPath, fieldEnv, innerType, isPtr, globalPrefix, keys, nameMap); err != nil {
 				return err
 			}
 
@@ -208,7 +220,7 @@ func expandPrimitiveMap(fv reflect.Value, fieldPath, fieldEnv string, keys []str
 	return nil
 }
 
-func expandStructMap(fv reflect.Value, fieldPath, fieldEnv string, innerType reflect.Type, isPtr bool, globalPrefix string, keys []string, nameMap map[string]string) error {
+func (e expansion) expandStructMap(fv reflect.Value, fieldPath, fieldEnv string, innerType reflect.Type, isPtr bool, globalPrefix string, keys []string, nameMap map[string]string) error {
 	if fv.IsNil() {
 		fv.Set(reflect.MakeMap(fv.Type()))
 	}
@@ -256,7 +268,7 @@ func expandStructMap(fv reflect.Value, fieldPath, fieldEnv string, innerType ref
 		k := iter.Key().String()
 		entryPath := fieldPath + "." + k
 		entryEnv := fieldEnv + "_" + k
-		if err := walkAndExpand(scratch, entryPath, entryEnv, true, globalPrefix, keys, nameMap); err != nil {
+		if err := e.walkAndExpand(scratch, entryPath, entryEnv, true, globalPrefix, keys, nameMap); err != nil {
 			return err
 		}
 	}

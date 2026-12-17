@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## v0.7.0 — 2026-12-17
+
+- Add encrypted local profiles, a session-aware Go plugin and a standalone xconfig CLI with an embeddable urfave/cli v3 adapter.
+- Bind local profiles to the Git host and full repository path, with optional manual namespaces and a session client that needs no project settings.
+- Add protected secret fields and offline documentation generation.
+
 ## v0.6.1 — 2026-12-17
 
 ### Security

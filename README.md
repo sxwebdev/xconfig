@@ -1,7 +1,7 @@
 # xConfig
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/sxwebdev/xconfig.svg)](https://pkg.go.dev/github.com/sxwebdev/xconfig)
-[![Go Version](https://img.shields.io/badge/go-1.25-blue)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/go-1.26-blue)](https://go.dev/)
 [![Go Report Card](https://goreportcard.com/badge/github.com/sxwebdev/xconfig)](https://goreportcard.com/report/github.com/sxwebdev/xconfig)
 [![License](https://img.shields.io/github/license/sxwebdev/xconfig)](LICENSE)
 
@@ -13,6 +13,7 @@ A lightweight, zero-dependency, and highly extensible configuration management l
 - **Plugin-Based Architecture** - Mix and match only the configuration sources you need
 - **Type-Safe** - Strongly typed configuration with struct tags
 - **Multiple Sources** - Support for defaults, environment variables, command-line flags, and config files
+- [Encrypted local profiles](docs/local.md) with a Keychain-backed CLI and supervised sessions
 - **HashiCorp Vault** - Native integration with batch loading, token renewal, auto-retry, and metrics
 - **Background Refresh** - Real-time config updates without restart via `Refreshable` plugins
 - **Config File Hot Reload** - Apply edited config files without restart, by polling or file system events
@@ -37,8 +38,14 @@ skills repo add sxwebdev/xconfig
 go get github.com/sxwebdev/xconfig
 ```
 
-Decoders, the Vault sourcer, and the fsnotify watcher are separate modules released under
+Decoders, local and Vault sources, the CLI, its urfave adapter and the fsnotify watcher are separate modules released under
 the same version as the core. Maintainers: see the [release guide](docs/release.md).
+
+For development credentials, see [Encrypted local configuration](docs/local.md).
+The [standalone CLI](cmd/xconfig) installs separately using Homebrew or Go.
+In a Git checkout, `xconfig init` remembers the full repository path.
+Run `xconfig set --key DB_PASSWORD` and `xconfig run -- air` with
+[`xconfiglocal.NewFromSession()`](docs/local.md#load-a-profile-in-go) in your service.
 
 ## Quick Start
 
@@ -304,7 +311,7 @@ if err != nil {
 defer vaultClient.Close()
 
 cfg := &Config{}
-xc, err := xconfig.Load(cfg, xconfig.WithPlugins(vaultClient.Plugin()))
+xc, err := xconfig.Load(cfg, xconfig.WithPlugins(vaultClient.Plugin(ctx)))
 ```
 
 The Vault plugin:

@@ -8,6 +8,7 @@ import (
 type Option func(*options)
 
 type options struct {
+	protect, offline, protectAll bool
 	// SkipDefaults set to true will not load config from 'default' tag.
 	skipDefaults bool
 	// SkipCustomDefaults set to true will not load config from 'SetDefault' method.
@@ -110,3 +111,11 @@ func WithFileWatcher(w FileWatcher) Option {
 		o.fileWatcher = w
 	}
 }
+
+// WithProtectedSecrets excludes tagged fields from the standard environment,
+// flag and default plugins and rejects secret assignments by file loaders or
+// SetDefaults. User plugins remain trusted.
+func WithProtectedSecrets() Option { return func(o *options) { o.protect = true } }
+
+// WithOfflineDocumentation limits GenerateMarkdown to struct metadata and defaults.
+func WithOfflineDocumentation() Option { return func(o *options) { o.offline = true } }

@@ -1,0 +1,42 @@
+class Xconfig < Formula
+  desc "Manage encrypted local configuration profiles"
+  homepage "https://github.com/sxwebdev/xconfig"
+  license "MIT"
+  version "@VERSION@"
+
+  # Pre-built binaries of the GitHub release: installing needs no Go.
+  on_macos do
+    on_arm do
+      url "@BASE@/xconfig_@VERSION@_darwin_arm64.tar.gz"
+      sha256 "@SHA_darwin_arm64@"
+    end
+    on_intel do
+      url "@BASE@/xconfig_@VERSION@_darwin_amd64.tar.gz"
+      sha256 "@SHA_darwin_amd64@"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "@BASE@/xconfig_@VERSION@_linux_arm64.tar.gz"
+      sha256 "@SHA_linux_arm64@"
+    end
+    on_intel do
+      url "@BASE@/xconfig_@VERSION@_linux_amd64.tar.gz"
+      sha256 "@SHA_linux_amd64@"
+    end
+  end
+
+  def install
+    bin.install "xconfig"
+  end
+
+  test do
+    assert_match "xconfig version v#{version}", shell_output("#{bin}/xconfig --version")
+
+    (testpath/"sample.env").write "TOKEN=fake-test-value\n"
+    output = shell_output("#{bin}/xconfig import --app demo --from sample.env --dry-run")
+    assert_match "TOKEN", output
+    refute_match "fake-test-value", output
+  end
+end

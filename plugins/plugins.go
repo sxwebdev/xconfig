@@ -74,3 +74,12 @@ type Refreshable interface {
 	// because failed cycles are discarded without a commit callback.
 	Refresh(ctx context.Context, target any) (RefreshOutcome, error)
 }
+
+// SecretProvider marks a plugin that requires protected input fields.
+// Load passes its environment prefix before binding the plugin. Markdown
+// generation reads the visibility policy without running the provider.
+type SecretProvider interface {
+	Plugin
+	ProtectAllFields() bool
+	SetEnvPrefix(string)
+}

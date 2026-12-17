@@ -2,6 +2,7 @@ package secret_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/sxwebdev/xconfig"
@@ -107,8 +108,7 @@ func TestSecretSetErr(t *testing.T) {
 		return
 	}
 
-	expect := "strconv.ParseInt: parsing \"not a number\": invalid syntax"
-	if err.Error() != expect {
-		t.Fatalf("Expected: %s\nGot: %s", expect, err)
+	if strings.Contains(err.Error(), "not a number") {
+		t.Fatal("secret in conversion error")
 	}
 }

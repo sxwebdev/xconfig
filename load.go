@@ -1,6 +1,8 @@
 package xconfig
 
 import (
+	"slices"
+
 	"github.com/sxwebdev/xconfig/plugins"
 	"github.com/sxwebdev/xconfig/plugins/customdefaults"
 	"github.com/sxwebdev/xconfig/plugins/defaults"
@@ -32,6 +34,37 @@ func loadConfig(conf any, publishSnapshot bool, opts ...Option) (*config, error)
 		opt(o)
 	}
 
+	for _, p := range o.plugins {
+		if a, ok := p.(plugins.SecretProvider); ok {
+			o.protect = true
+			o.protectAll = o.protectAll || a.ProtectAllFields()
+			if publishSnapshot {
+				a.SetEnvPrefix(o.envPrefix)
+			}
+		}
+	}
+	if o.protectAll {
+		o.skipFiles = true
+		o.skipEnv = true
+		o.skipFlags = true
+		o.skipCustomDefaults = true
+		o.skipDefaults = true
+	}
+	if !publishSnapshot {
+		// Documentation must not unlock an external provider.
+		o.plugins = slices.DeleteFunc(slices.Clone(o.plugins), func(p plugins.Plugin) bool {
+			_, sensitive := p.(plugins.SecretProvider)
+			_, external := p.(interface{ SkipDocumentation() })
+			return o.offline || external || sensitive || o.protectAll
+		})
+		if o.offline {
+			o.skipFiles = true
+			o.skipEnv = true
+			o.skipFlags = true
+			o.skipCustomDefaults = true
+			o.protect = true
+		}
+	}
 	// Apply disallow unknown fields to loader if set
 	if o.loader != nil && o.disallowUnknownFields {
 		o.loader.DisallowUnknownFields(true)
@@ -89,6 +122,13 @@ func (o *options) chain(files []plugins.Plugin) []plugins.Plugin {
 
 	ps = append(ps, files...)
 
+	if o.protect {
+		for i, p := range ps {
+			if w, ok := p.(plugins.Walker); ok {
+				ps[i] = &guardedSource{source: w}
+			}
+		}
+	}
 	// Apply defaults after loading files to fill in zero values including those in loaded maps
 	// Use NewWithRescan to rescan the structure and find fields in maps that were created during loading
 	if !o.skipDefaults {
@@ -103,6 +143,13 @@ func (o *options) chain(files []plugins.Plugin) []plugins.Plugin {
 		ps = append(ps, flag.Standard())
 	}
 
+	if o.protect {
+		for _, p := range ps {
+			if safe, ok := p.(interface{ ProtectSecrets() }); ok {
+				safe.ProtectSecrets()
+			}
+		}
+	}
 	if len(o.plugins) > 0 {
 		ps = append(ps, o.plugins...)
 	}

@@ -2,6 +2,7 @@
 package secret
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/sxwebdev/xconfig/flat"
@@ -75,9 +76,12 @@ func (v *secret) Parse() error {
 
 		err = f.Set(value)
 		if err != nil {
-			return err
+			return fmt.Errorf("secret: invalid value for field %s", f.Name())
 		}
 	}
 
 	return nil
 }
+
+// SkipDocumentation prevents implicit secret access during GenerateMarkdown.
+func (*secret) SkipDocumentation() {}
