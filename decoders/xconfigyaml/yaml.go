@@ -1,6 +1,9 @@
 package xconfigyaml
 
 import (
+	"errors"
+	"fmt"
+
 	"github.com/goccy/go-yaml"
 )
 
@@ -15,7 +18,19 @@ func (d *Decoder) Format() string {
 	return "yaml"
 }
 
-// Unmarshal decodes the given data into the provided struct.
+// Unmarshal decodes the given data into v. Errors report the location of invalid
+// YAML without including source text or values, which may contain secrets.
 func (d *Decoder) Unmarshal(data []byte, v any) error {
-	return yaml.Unmarshal(data, v)
+	err := yaml.Unmarshal(data, v)
+	if err == nil {
+		return nil
+	}
+
+	var yamlErr yaml.Error
+	if errors.As(err, &yamlErr) {
+		if tok := yamlErr.GetToken(); tok != nil && tok.Position != nil {
+			return fmt.Errorf("invalid YAML at line %d, column %d", tok.Position.Line, tok.Position.Column)
+		}
+	}
+	return errors.New("invalid YAML")
 }
