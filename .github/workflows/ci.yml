@@ -118,6 +118,14 @@ jobs:
             echo "::error::Only the 0.7.0 binary formula needs a revision"
             exit 1
           fi
+      - name: Check both generated formulae with Homebrew
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_ANALYTICS: '1'
+        run: |
+          mkdir -p "$RUNNER_TEMP/Formula"
+          cp .artifacts/keychain/xconfig-keychain.rb .artifacts/release/xconfig.rb "$RUNNER_TEMP/Formula/"
+          brew style "$RUNNER_TEMP/Formula/xconfig-keychain.rb" "$RUNNER_TEMP/Formula/xconfig.rb"
       - uses: actions/upload-artifact@v7
         with:
           name: release-snapshot
