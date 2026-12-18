@@ -1,18 +1,17 @@
 class XconfigKeychain < Formula
   desc "Keychain and trusted session helper for xconfig"
   homepage "https://github.com/sxwebdev/xconfig"
+  url on_arch_conditional(
+    arm:   "@BASE@/xconfig-keychain_@VERSION@_darwin_arm64.tar.gz",
+    intel: "@BASE@/xconfig-keychain_@VERSION@_darwin_amd64.tar.gz",
+  )
+  sha256 on_arch_conditional(
+    arm:   "@SHA_darwin_arm64@",
+    intel: "@SHA_darwin_amd64@",
+  )
   license "MIT"
 
   depends_on :macos
-
-  on_arm do
-    url "@BASE@/xconfig-keychain_@VERSION@_darwin_arm64.tar.gz"
-    sha256 "@SHA_darwin_arm64@"
-  end
-  on_intel do
-    url "@BASE@/xconfig-keychain_@VERSION@_darwin_amd64.tar.gz"
-    sha256 "@SHA_darwin_amd64@"
-  end
 
   def install
     libexec.install "xconfig-keychain", "xconfig-keychain.json"
