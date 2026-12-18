@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Stable release version matching CHANGELOG.md (for example v0.7.1)'
+        description: 'Stable release version matching CHANGELOG.md (for example v0.8.0)'
         required: true
         type: string
 
@@ -37,6 +37,7 @@ jobs:
 
   publish:
     needs: checks
+    environment: xconfig-release
     runs-on: macos-15
     permissions:
       contents: write
@@ -82,11 +83,16 @@ jobs:
         run: |
           goreleaser check
           goreleaser release --snapshot --clean
+      - name: Check CLI signing credentials before creating tags
+        env:
+          XCONFIG_SIGNING_SEED: ${{ secrets.XCONFIG_CLI_SIGNING_SEED }}
+        run: go run ./internal/securecli/sign check xconfig
       - name: Publish coordinated module tags
         run: go run tools/release.go --version "$RELEASE_VERSION" --push-tags
       - name: Publish GitHub Release
         run: goreleaser release --clean --release-notes .artifacts/release-notes.md
         env:
+          XCONFIG_SIGNING_SEED: ${{ secrets.XCONFIG_CLI_SIGNING_SEED }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v7
         if: always()

@@ -31,7 +31,7 @@ OS account.
 
 ## Install
 
-After the first CLI release, choose one installation method.
+Choose one installation method.
 
 ```sh
 brew trust --tap sxwebdev/tap
@@ -40,17 +40,21 @@ brew install sxwebdev/tap/xconfig
 
 ```sh
 go install github.com/sxwebdev/xconfig/cmd/xconfig@latest
+# macOS only
+xconfig keychain install
 ```
 
-Before publication, run `make build` in the checkout and use `./build/xconfig`.
-Run `xconfig --version` to identify the installed executable.
+Run `xconfig --version` to identify the installed executable. On macOS,
+run `xconfig keychain verify` and [migrate existing v1 sessions](migration.md).
+[Keychain setup](keychain.md) covers upgrades and repair. Development
+builds without signed components can use synthetic fixtures and dry runs.
 
 - macOS uses the login Keychain and LocalAuthentication. Building from source
   requires CGO and the Apple command line tools. The prebuilt Homebrew archive
   requires no Go compiler. A session asks macOS for device-owner authentication
   (Touch ID or the system fallback). The Keychain independently evaluates the
-  executable's access control list. Changing the binary, switching installation
-  methods or locking the keychain may trigger another system prompt. The
+  executable's access control list. Changing the helper binary or locking the keychain may trigger another
+  system prompt. Ordinary CLI updates reuse the same helper. The
   application itself needs no Keychain permissions in session mode.
 - Linux requires a desktop Secret Service, `/usr/bin/secret-tool` and, for session
   authorization, `/usr/bin/zenity`. The latter is a confirmation dialog. Other
@@ -311,11 +315,12 @@ isolated trusted accounts. Session mode never falls back to direct access.
   entries. An empty namespace keeps the original app directory and key IDs.
   Namespaced lookups never fall back to those profiles.
   On macOS the base is `~/Library/Application Support`. The app directory
-  uses mode 0700 and the profile uses 0600. The v1 header contains XCFG,
+  uses mode 0700 and the profile uses 0600. The profile header contains XCFG,
   version, access mode and a random generation ID. AES-256-GCM encrypts names,
   values and timestamps with a fresh nonce and authenticates the header and
   app/profile scope. Each generation uses an independent random 32-byte key.
-  The Keychain service is `com.sxwebdev.xconfig.v1`.
+  Protected sessions use `com.sxwebdev.xconfig.v2`. Legacy and direct
+  profiles use `com.sxwebdev.xconfig.v1`.
 - Writers serialize with an advisory file lock. They sync an encrypted temporary
   file and atomically rename it. Rotation installs the new generation before
   retiring the old key. An interruption may leave an unused key. Losing the

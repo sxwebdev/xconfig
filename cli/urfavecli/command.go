@@ -53,6 +53,7 @@ type Config struct {
 	ReadFile      func(path string, keys []string) (map[string]string, error)
 	Launch        func(context.Context, Runner, []string) error
 	EnableDestroy bool
+	Migrate       func(context.Context, Runner, bool) (any, error)
 }
 
 // Command creates a fresh tree. Only capabilities supplied by the host are shown.
@@ -115,6 +116,9 @@ func Command(cfg Config) (*cli.Command, error) {
 			&cli.BoolFlag{Name: "dry-run", Usage: "List selected names without writing"},
 			&cli.BoolFlag{Name: "overwrite", Usage: "Replace existing keys"})
 	}
+	if cfg.Migrate != nil {
+		add("migrate", "Upgrade a local session profile", &cli.BoolFlag{Name: "dry-run", Usage: "Inspect the format without unlocking"})
+	}
 	add("rotate", "Replace the encryption key")
 	if cfg.EnableDestroy {
 		add("destroy", "Delete the profile and key", &cli.BoolFlag{Name: "yes", Usage: "Confirm destruction"})
@@ -137,14 +141,12 @@ func action(cfg Config, name string) cli.ActionFunc {
 			return json.MarshalEncode(enc, v, json.FormatNilSliceAsNull(true))
 		}
 		var fields map[string]string
-		if name == "import" {
+		if name == "import" && c.Bool("dry-run") {
 			fields, err = cfg.ReadFile(c.String("from"), c.StringSlice("keys"))
 			if err != nil {
 				return err
 			}
-			if c.Bool("dry-run") {
-				return write(slices.Sorted(maps.Keys(fields)))
-			}
+			return write(slices.Sorted(maps.Keys(fields)))
 		}
 		t, err := cfg.Resolve(ctx, c)
 		if t.Cleanup != nil {
@@ -187,7 +189,10 @@ func action(cfg Config, name string) cli.ActionFunc {
 		case "unset":
 			err = r.Unset(ctx, c.String("key"))
 		case "import":
-			err = r.Import(ctx, fields, c.Bool("overwrite"))
+			fields, err = cfg.ReadFile(c.String("from"), c.StringSlice("keys"))
+			if err == nil {
+				err = r.Import(ctx, fields, c.Bool("overwrite"))
+			}
 		case "list", "status":
 			entries, e := r.List(ctx)
 			if e != nil {
@@ -202,6 +207,12 @@ func action(cfg Config, name string) cli.ActionFunc {
 			}{id, len(entries)})
 		case "run", "shell":
 			return cfg.Launch(ctx, r, args)
+		case "migrate":
+			result, e := cfg.Migrate(ctx, r, c.Bool("dry-run"))
+			if e != nil {
+				return e
+			}
+			return write(result)
 		case "rotate":
 			err = r.Rotate(ctx)
 		case "destroy":

@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## v0.8.0 — 2026-12-18
+
+### Added
+
+- macOS session profiles use a separately released Keychain helper. The CLI
+  and helper verify signed release manifests and running peers.
+- Use `xconfig migrate --dry-run` and `xconfig migrate` for existing macOS
+  session profiles. Direct profiles and Linux keep their existing backend.
+- Homebrew installs the helper automatically. Source installations can use
+  `xconfig keychain install` to install the trusted release components.
+
 ## v0.7.1 — 2026-12-18
 
 ### Patch release

@@ -6,6 +6,8 @@ class Xconfig < Formula
 
   # Pre-built binaries of the GitHub release: installing needs no Go.
   on_macos do
+    depends_on "sxwebdev/tap/xconfig-keychain"
+
     on_arm do
       url "@BASE@/xconfig_@VERSION@_darwin_arm64.tar.gz"
       sha256 "@SHA_darwin_arm64@"
@@ -29,6 +31,7 @@ class Xconfig < Formula
 
   def install
     bin.install "xconfig"
+    libexec.install "xconfig.json" if OS.mac?
   end
 
   test do

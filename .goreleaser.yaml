@@ -19,6 +19,13 @@ builds:
     ldflags:
       - -s -w -X main.version={{ if .IsSnapshot }}v{{ .Version }}{{ else }}{{ .Tag }}{{ end }}
   - id: xconfig-mac
+    hooks:
+      post:
+        - cmd: >-
+            go run ./internal/securecli/sign xconfig {{ .Tag }} {{ .Arch }}
+            {{ .Path }} .artifacts/release/proofs/darwin_{{ .Arch }}/xconfig.json
+            {{ if .IsSnapshot }}snapshot{{ else }}release{{ end }}
+          dir: .
     dir: cmd/xconfig
     main: .
     binary: xconfig
@@ -37,7 +44,7 @@ snapshot:
 
 archives:
   - id: xconfig
-    ids: [xconfig, xconfig-mac]
+    ids: [xconfig]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats: [tar.gz]
     files:
@@ -45,6 +52,17 @@ archives:
       - README.md
       - CHANGELOG.md
       - docs/*.md
+  - id: xconfig-mac
+    ids: [xconfig-mac]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+      - docs/*.md
+      - src: ".artifacts/release/proofs/{{ .Os }}_{{ .Arch }}/xconfig.json"
+        strip_parent: true
 
 checksum:
   name_template: checksums.txt

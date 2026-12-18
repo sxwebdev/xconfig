@@ -11,13 +11,24 @@ package xconfiglocal
 
 extern int xcAuthorize(const char *scope);
 
-static OSStatus xcItem(int op, const char *name, void *key) {
- const char *service = "com.sxwebdev.xconfig.v1";
- if(op==1) return SecKeychainAddGenericPassword(NULL,strlen(service),service,strlen(name),name,32,key,NULL);
+static OSStatus xcItem(int protected, int op, const char *name, void *key) {
+ const char *service = protected ? "com.sxwebdev.xconfig.v2" : "com.sxwebdev.xconfig.v1";
+ if(op==1) {
+   // Do not let macOS offer to reset the login keychain when a launcher
+   // overrides HOME or the default keychain is unavailable.
+   SecKeychainRef dest=NULL;
+   OSStatus rc=SecKeychainCopyDefault(&dest);
+   if(rc!=errSecSuccess || !dest) return errSecNoDefaultKeychain;
+   SecKeychainStatus state=0;
+   rc=SecKeychainGetStatus(dest,&state);
+   if(rc==errSecSuccess) rc=SecKeychainAddGenericPassword(dest,strlen(service),service,strlen(name),name,32,key,NULL);
+   CFRelease(dest);
+   return rc;
+ }
  SecKeychainItemRef item=NULL;
  UInt32 size=0;
  void *data=NULL;
- OSStatus status=SecKeychainFindGenericPassword(NULL,strlen(service),service,strlen(name),name,&size,&data,&item);
+ OSStatus status=SecKeychainFindGenericPassword(NULL,strlen(service),service,strlen(name),name,op==2 ? NULL : &size,op==2 ? NULL : &data,&item);
  if(status==0) {
    if(op==2) status=SecKeychainItemDelete(item);
    else if(size!=32) status=errSecDecode;
@@ -35,7 +46,7 @@ import (
 	"unsafe"
 )
 
-func (systemRing) authorize(ctx context.Context, scope string) error {
+func (r systemRing) authorize(ctx context.Context, scope string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -47,7 +58,7 @@ func (systemRing) authorize(ctx context.Context, scope string) error {
 	return ctx.Err()
 }
 
-func item(ctx context.Context, op int, id string, key []byte) error {
+func (r systemRing) item(ctx context.Context, op int, id string, key []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -60,9 +71,15 @@ func item(ctx context.Context, op int, id string, key []byte) error {
 		}
 		ptr = unsafe.Pointer(&key[0])
 	}
-	switch C.xcItem(C.int(op), s, ptr) {
+	var protected C.int
+	if r.protected {
+		protected = 1
+	}
+	switch C.xcItem(protected, C.int(op), s, ptr) {
 	case 0:
 		return nil
+	case C.errSecItemNotFound:
+		return errItemMissing
 	case C.errSecUserCanceled, C.errSecAuthFailed, C.errSecInteractionNotAllowed:
 		return ErrAccessDenied
 	default:
@@ -70,11 +87,13 @@ func item(ctx context.Context, op int, id string, key []byte) error {
 	}
 }
 
-func (systemRing) add(ctx context.Context, id string, key []byte) error { return item(ctx, 1, id, key) }
+func (r systemRing) add(ctx context.Context, id string, key []byte) error {
+	return r.item(ctx, 1, id, key)
+}
 
-func (systemRing) remove(ctx context.Context, id string) error { return item(ctx, 2, id, nil) }
+func (r systemRing) remove(ctx context.Context, id string) error { return r.item(ctx, 2, id, nil) }
 
-func (systemRing) load(ctx context.Context, id string) ([]byte, error) {
+func (r systemRing) load(ctx context.Context, id string) ([]byte, error) {
 	key := make([]byte, 32)
-	return key, item(ctx, 0, id, key)
+	return key, r.item(ctx, 0, id, key)
 }

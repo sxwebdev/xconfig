@@ -1,0 +1,84 @@
+name: release-keychain
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Independent helper version (v1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xconfig-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: checks
+    if: github.ref == 'refs/heads/master'
+    runs-on: macos-15
+    environment: xconfig-keychain-release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: '**/go.sum'
+      - name: Validate independent tag and workspace
+        run: |
+          [[ $VERSION =~ ^v1\.[0-9]+\.[0-9]+$ ]]
+          ! git rev-parse --verify --quiet "refs/tags/cmd/xconfig-keychain/$VERSION" || exit 1
+          make workspace
+      - name: Sign both macOS helper binaries
+        env:
+          XCONFIG_SIGNING_SEED: ${{ secrets.XCONFIG_HELPER_SIGNING_SEED }}
+        run: bash .github/homebrew/helper.sh "$VERSION" release
+      - name: Publish without changing the latest CLI release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "cmd/xconfig-keychain/$VERSION" --target "$GITHUB_SHA" --latest=false \
+            --title "xconfig-keychain $VERSION" --notes "Independent macOS Keychain helper. A binary change may require Keychain approval." \
+            .artifacts/keychain/*.tar.gz .artifacts/keychain/checksums.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: helper-formula
+          path: .artifacts/keychain/xconfig-keychain.rb
+          include-hidden-files: true
+
+  homebrew:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: helper-formula
+      - name: Open the helper formula pull request
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          gh repo clone sxwebdev/homebrew-tap tap -- --depth 1
+          cp xconfig-keychain.rb tap/Formula/
+          cd tap
+          branch="bump/xconfig-keychain-${VERSION#v}"
+          git switch -c "$branch"
+          git add Formula/xconfig-keychain.rb
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "xconfig-keychain $VERSION"
+          git push origin "$branch"
+          gh pr create --base master --head "$branch" --title "xconfig-keychain $VERSION" \
+            --body "Independent helper release https://github.com/sxwebdev/xconfig/releases/tag/cmd/xconfig-keychain/$VERSION"

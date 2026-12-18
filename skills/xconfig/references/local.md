@@ -24,18 +24,18 @@ integration entirely with synthetic data.
 
 ## 2. Install compatible components
 
-Use a released version supporting local profiles (v0.7.0 or later). Match
+Use a published release. The macOS helper requires CLI v0.8.0 or later. Match
 the application's xconfig modules. For an existing pinned service, substitute
 its compatible version. Add only the local provider to the application module.
 
 ```sh
-go get github.com/sxwebdev/xconfig/sourcers/xconfiglocal@v0.7.1
+go get github.com/sxwebdev/xconfig/sourcers/xconfiglocal@v0.8.0
 ```
 
 Install the standalone CLI separately. Choose one method after publication.
 
 ```sh
-go install github.com/sxwebdev/xconfig/cmd/xconfig@v0.7.1
+go install github.com/sxwebdev/xconfig/cmd/xconfig@v0.8.0
 ```
 
 ```sh
@@ -43,9 +43,20 @@ brew trust --tap sxwebdev/tap
 brew install sxwebdev/tap/xconfig
 ```
 
-Check `xconfig --version` and `xconfig init --help`. Before release, build
-from the xconfig checkout with `make build` and use its absolute
-`build/xconfig` path from the service directory. Test unpublished modules
+Check `xconfig --version` and `xconfig init --help`. On macOS, Brew includes
+the helper. For a tagged Go installation run `xconfig keychain install` after
+each CLI update. Use `xconfig keychain status` and `xconfig keychain verify`
+without unlocking a profile. On failure stop and report the error. Never
+bypass signature checks with legacy or direct mode.
+
+For an existing session profile use `xconfig migrate --dry-run` with the same
+project flags. If required, have the operator run `xconfig migrate` from a
+trusted terminal. Preserve direct profiles. Avoid `xconfig status` in unattended
+checks because it opens the profile. Never reset the login keychain.
+Keep interactive approvals and real inputs with the operator.
+
+Before publication use fixtures and the development test suite.
+Test unpublished modules
 in a disposable Go workspace. Keep local replaces out of published manifests.
 The root library and local plugin do not need urfave/cli. For an embedded
 command, keep `github.com/sxwebdev/xconfig/cli/urfavecli` in a CLI module.

@@ -20,8 +20,9 @@ import (
 )
 
 const (
-	magic      = "XCFG\x01"
-	headerSize = len(magic) + 1 + 16
+	magic          = "XCFG\x01"
+	protectedMagic = "XCFG\x02"
+	headerSize     = len(magic) + 1 + 16
 	// The v1 GCM envelope includes a 12-byte nonce and a 16-byte tag.
 	minFile = headerSize + 12 + 16
 	maxFile = 8 << 20
@@ -48,7 +49,7 @@ type unlocked struct {
 
 func (u *unlocked) clear() { clear(u.key); u.entries = nil }
 
-func (m *Manager) read() ([]byte, error) {
+func (m *Manager) envelope() ([]byte, error) {
 	for _, dir := range []string{filepath.Dir(m.path), m.path} {
 		st, err := os.Lstat(dir)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -76,10 +77,42 @@ func (m *Manager) read() ([]byte, error) {
 	}
 	defer func() { _ = f.Close() }()
 	b, err := io.ReadAll(io.LimitReader(f, maxFile+1))
-	if err != nil || len(b) > maxFile || len(b) < minFile || string(b[:len(magic)]) != magic || b[len(magic)] > 1 {
+	if err != nil || len(b) > maxFile || len(b) < minFile || b[len(magic)] > 1 {
+		return nil, ErrCorruptedStorage
+	}
+	switch string(b[:len(magic)]) {
+	case magic:
+	case protectedMagic:
+		if b[len(magic)] != byte(AccessSession) {
+			return nil, ErrCorruptedStorage
+		}
+	default:
 		return nil, ErrCorruptedStorage
 	}
 	return b, nil
+}
+
+func (m *Manager) read() ([]byte, error) {
+	b, err := m.envelope()
+	if err != nil {
+		return nil, err
+	}
+	if string(b[:len(magic)]) == protectedMagic && !m.protected {
+		return nil, ErrHelperRequired
+	}
+	if string(b[:len(magic)]) == magic && m.protected {
+		return nil, ErrMigrationRequired
+	}
+	return b, nil
+}
+
+// Inspect reads only public envelope metadata and never opens Keychain.
+func (m *Manager) Inspect() (version int, mode AccessMode, err error) {
+	b, err := m.envelope()
+	if err != nil {
+		return 0, 0, err
+	}
+	return int(b[len(magic)-1]), AccessMode(b[len(magic)]), nil
 }
 
 func (m *Manager) id(header []byte) string {
@@ -102,7 +135,7 @@ func (u *unlocked) decode(b []byte) error {
 	if err != nil {
 		return err
 	}
-	plain, err := g.Open(nil, nil, b[headerSize:], []byte(magic+u.id))
+	plain, err := g.Open(nil, nil, b[headerSize:], []byte(string(u.header[:len(magic)])+u.id))
 	if err != nil {
 		return ErrCorruptedStorage
 	}
@@ -126,7 +159,7 @@ func (m *Manager) unlock(ctx context.Context, direct bool) (*unlocked, error) {
 	}
 	id := m.id(b[:headerSize])
 	if mode == AccessSession {
-		if err = m.ring.authorize(ctx, m.scope()); err != nil {
+		if err = m.ring.authorize(ctx, m.prompt()); err != nil {
 			return nil, err
 		}
 	}
@@ -142,7 +175,15 @@ func (m *Manager) unlock(ctx context.Context, direct bool) (*unlocked, error) {
 	return u, nil
 }
 
-func (m *Manager) save(u *unlocked) error {
+func (m *Manager) prompt() string {
+	if m.operation != "" {
+		return m.operation + " — " + m.scope()
+	}
+	return m.scope()
+}
+
+func (m *Manager) save(u *unlocked) error { return m.writeProfile(u, m.name()) }
+func (m *Manager) writeProfile(u *unlocked, dest string) error {
 	g, err := aead(u.key)
 	if err != nil {
 		return err
@@ -155,7 +196,7 @@ func (m *Manager) save(u *unlocked) error {
 	if headerSize+len(plain)+g.Overhead() > maxFile {
 		return ErrInvalidValue
 	}
-	b := g.Seal(slices.Clone(u.header), nil, plain, []byte(magic+u.id))
+	b := g.Seal(slices.Clone(u.header), nil, plain, []byte(string(u.header[:len(magic)])+u.id))
 	root, err := os.OpenRoot(m.path)
 	if err != nil {
 		return err
@@ -174,7 +215,7 @@ func (m *Manager) save(u *unlocked) error {
 	if err = errors.Join(err, f.Close()); err != nil {
 		return err
 	}
-	return root.Rename(name, m.name())
+	return root.Rename(name, dest)
 }
 
 // install writes a fresh generation before retiring the old key. An interrupted
@@ -183,6 +224,9 @@ func (m *Manager) install(ctx context.Context, mode AccessMode, entries records)
 	u := &unlocked{key: make([]byte, 32), entries: entries, header: make([]byte, headerSize)}
 	defer u.clear()
 	copy(u.header, magic)
+	if m.protected {
+		copy(u.header, protectedMagic)
+	}
 	u.header[len(magic)] = byte(mode)
 	rand.Read(u.header[len(magic)+1:])
 	rand.Read(u.key)
@@ -210,6 +254,11 @@ func (m *Manager) initProfile(ctx context.Context, reuse bool) error {
 	return m.lock(ctx, func() error {
 		b, err := m.read()
 		if errors.Is(err, ErrNotInitialized) {
+			if m.protected {
+				if err := m.ring.authorize(ctx, m.prompt()); err != nil {
+					return err
+				}
+			}
 			return m.install(ctx, m.cfg.Access, records{})
 		}
 		if err != nil {

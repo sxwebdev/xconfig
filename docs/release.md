@@ -1,6 +1,6 @@
 # Development and releases
 
-The repository holds several Go modules, released together under one version:
+These Go modules share one release version.
 
 | Directory                  | Module                                                 |
 | -------------------------- | ------------------------------------------------------ |
@@ -62,6 +62,43 @@ and review any formatting changes.
    `go run tools/release.go` checks the latest changelog entry, its notes, module paths,
    matching internal versions, and a `LICENSE` and no `replace` directives in each
    published module. Snapshots use the version in the changelog. Only stable `v0.x.y` and `v1.x.y` versions are supported.
+
+## Independent macOS releases
+
+The separate `cmd/xconfig-keychain` module is part of the development
+workspace and security scans. Its release tag is independent. The Go
+installer pins the helper version in `internal/securecli/manifest.go`.
+
+The CLI and helper use independent Ed25519 keys. For rotation, generate
+new keys with a trusted key management tool. Pin only the public keys
+as hex strings in CLIKey and HelperKey. Provide the corresponding
+hex-encoded 32-byte seeds through the protected GitHub environments.
+Keep seeds out of files, logs, command arguments and the checkout.
+The release signer validates the selected seed against its public key.
+
+| Environment | Secret |
+| --- | --- |
+| xconfig-release | XCONFIG_CLI_SIGNING_SEED |
+| xconfig-keychain-release | XCONFIG_HELPER_SIGNING_SEED |
+
+Restrict environments to master and require review. Missing or mismatched
+keys block release signing. Snapshots deliberately use disposable keys.
+Use `go run ./internal/securecli/smoke "$RUNNER_TEMP/xc-smoke"` on macOS
+with a new absolute test directory. This builds two signed test clients
+and one helper and performs an authenticated handshake without using Keychain.
+
+1. For a new helper, update HelperVersion and run the release-keychain
+   workflow on master with its version, initially v1.0.0. It publishes
+   `cmd/xconfig-keychain/v1.0.0` and opens the tap PR. Merge this PR first.
+2. Run the coordinated release workflow. The CLI archive contains its
+   signed JSON proof on macOS. Regular CLI releases reuse the helper.
+3. Test the final Brew installation and a tagged Go installation with
+   `xconfig keychain verify`. Verify both architectures. Any post-signing
+   modification to a binary requires a new signed manifest.
+4. For security updates, review minimum versions and revoked CDHashes.
+   A compromised signing key requires replacing its public pin and distributing
+   both new trusted components through a clean installation. Already installed
+   offline binaries cannot learn revocations automatically.
 
 ## Publishing
 

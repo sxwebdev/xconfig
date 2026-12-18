@@ -16,7 +16,7 @@ Use `make tools` to warm the cache. For a deliberate upgrade, run
 ## Before every release
 
 Use the [release guide](docs/release.md) and check the following before tagging.
-For the upcoming release, the target is `v0.7.1`. Keep this example current.
+For the upcoming release, the target is `v0.8.0`. Keep this example current.
 
 1. Compare changes since the previous root tag with `CHANGELOG.md`. Record
    breaking changes, migration steps, security fixes, tools and user-facing
@@ -40,6 +40,12 @@ For the upcoming release, the target is `v0.7.1`. Keep this example current.
    `master`. Never move existing tags. Verify the GitHub release notes,
    archives and the `sxwebdev/homebrew-tap` formula PR. Use checksums from
    the published release for the distribution formula.
+
+The macOS helper has an independent release tag `cmd/xconfig-keychain/v1.0.0`.
+Never include it in the coordinated CLI tags. Keep its module requirements aligned
+with the workspace. Check both signing pins and the helper compatibility floor,
+release the helper first when required and test both formulae and signed
+archives after installation. See [signing and publishing](docs/release.md).
 
 ## General guidelines
 

@@ -55,6 +55,7 @@ jobs:
           - sourcers/xconfiglocal
           - cli/urfavecli
           - cmd/xconfig
+          - cmd/xconfig-keychain
           - watchers/xconfigfsnotify
           - tests/integration
     steps:
@@ -95,6 +96,10 @@ jobs:
         run: make vuln
       - run: go run tools/dev.go check
       - run: go run tools/dev.go verify-install
+      - name: Build and lint the standalone helper snapshot
+        run: |
+          bash .github/homebrew/helper.sh v1.0.0 snapshot
+          go run ./internal/securecli/smoke "$RUNNER_TEMP/xc-smoke"
       - name: Build all targets
         run: make release-snapshot
       - name: Generate the Homebrew formula from the snapshot

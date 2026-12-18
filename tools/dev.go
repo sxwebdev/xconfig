@@ -74,7 +74,7 @@ func workspace() error {
 	}
 	var b strings.Builder
 	b.WriteString("go 1.27.0\n\ntoolchain go1.27.5\n\nuse (\n")
-	for _, module := range modules {
+	for _, module := range append(modules, "cmd/xconfig-keychain") {
 		fmt.Fprintf(&b, "\t./%s\n", module)
 	}
 	b.WriteString(")\n\nreplace (\n")
@@ -112,7 +112,7 @@ func check(ctx context.Context) error {
 	}
 	// A module directory may hold a go.work of its own; use the generated one.
 	env := []string{"GOWORK=" + filepath.Join(root, "go.work")}
-	for _, module := range modules {
+	for _, module := range append(modules, "cmd/xconfig-keychain") {
 		if err := run(ctx, module, env, "go", "vet", "./..."); err != nil {
 			return err
 		}
