@@ -1,5 +1,5 @@
 MODULES := . decoders/xconfigdotenv decoders/xconfigjson decoders/xconfigyaml \
-	sourcers/xconfigvault sourcers/xconfiglocal cli/urfavecli cmd/xconfig watchers/xconfigfsnotify tests/integration
+	sourcers/xconfigvault sourcers/xconfiglocal cli/urfavecli cmd/xconfig cmd/xconfig-keychain watchers/xconfigfsnotify tests/integration
 
 GO_TOOL := GOWORK=off go tool -modfile=dev/tools/go.mod
 PACKAGES := ./... $(foreach m,$(filter-out .,$(MODULES)),./$(m)/...)

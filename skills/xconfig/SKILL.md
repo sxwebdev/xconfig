@@ -9,7 +9,7 @@ description: >-
 license: MIT
 metadata:
   author: "sxwebdev"
-  version: "1.2.1"
+  version: "1.3.0"
   repo: "github.com/sxwebdev/xconfig"
 allowed-tools: Read Edit Write Glob Grep Agent AskUserQuestion
 ---
@@ -17,6 +17,10 @@ allowed-tools: Read Edit Write Glob Grep Agent AskUserQuestion
 # xconfig — Go Configuration Management Library
 
 ## Start here
+
+- For macOS v0.8.0+, use the [local profile workflow](references/local.md)
+  to choose Brew or a tagged Go installation and verify the helper before use.
+  Keep migration and device-owner prompts in the operator’s trusted terminal.
 
 - Check that the consuming project supports Go 1.27.0 or newer before upgrading to xconfig v0.7.0.
 

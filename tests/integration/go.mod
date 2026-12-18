@@ -6,9 +6,9 @@ toolchain go1.27.5
 
 require (
 	github.com/go-playground/validator/v10 v10.30.6
-	github.com/sxwebdev/xconfig v0.7.1
-	github.com/sxwebdev/xconfig/decoders/xconfigjson v0.7.1
-	github.com/sxwebdev/xconfig/decoders/xconfigyaml v0.7.1
+	github.com/sxwebdev/xconfig v0.8.0
+	github.com/sxwebdev/xconfig/decoders/xconfigjson v0.8.0
+	github.com/sxwebdev/xconfig/decoders/xconfigyaml v0.8.0
 )
 
 require (

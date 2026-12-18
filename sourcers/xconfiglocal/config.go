@@ -127,13 +127,15 @@ type keyring interface {
 	load(context.Context, string) ([]byte, error)
 	remove(context.Context, string) error
 }
-type systemRing struct{}
+type systemRing struct{ protected bool }
 
 // Manager provides administrative operations, separate from the runtime Client.
 type Manager struct {
-	cfg  Config
-	path string
-	ring keyring
+	cfg       Config
+	path      string
+	ring      keyring
+	protected bool
+	operation string
 }
 
 func NewManager(cfg *Config) (*Manager, error) {
@@ -145,7 +147,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 	if err != nil || !filepath.IsAbs(base) {
 		return nil, ErrInvalidConfig
 	}
-	return &Manager{c, filepath.Join(base, "xconfig", c.storageID()), systemRing{}}, nil
+	return &Manager{cfg: c, path: filepath.Join(base, "xconfig", c.storageID()), ring: systemRing{}}, nil
 }
 
 func (m *Manager) name() string  { return m.cfg.Profile + ".xcfg" }

@@ -9,7 +9,7 @@ int xcAuthorize(const char *scope) {
         LAContext *context = [[LAContext alloc] init];
         dispatch_semaphore_t done = dispatch_semaphore_create(0);
         __block BOOL accepted = NO;
-        NSString *reason = [NSString stringWithFormat:@"Unlock xconfig profile %s", scope];
+        NSString *reason = [NSString stringWithFormat:@"Xconfig — %s", scope];
         [context evaluatePolicy:LAPolicyDeviceOwnerAuthentication
                localizedReason:reason
                          reply:^(BOOL success, NSError *error) {

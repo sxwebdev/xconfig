@@ -52,6 +52,10 @@ the same version as the core. Maintainers: see the [release guide](docs/release.
 
 For development credentials, see [Encrypted local configuration](docs/local.md).
 The [standalone CLI](cmd/xconfig) installs separately using Homebrew or Go.
+On macOS, Homebrew also installs the independently versioned Keychain helper.
+After a tagged Go installation, run `xconfig keychain install`.
+Check [macOS setup](docs/keychain.md) and [migrate existing profiles](docs/migration.md)
+before the first v0.8.0 session.
 In a Git checkout, `xconfig init` remembers the full repository path.
 Run `xconfig set --key DB_PASSWORD` and `xconfig run -- air` with
 [`xconfiglocal.NewFromSession()`](docs/local.md#load-a-profile-in-go) in your service.

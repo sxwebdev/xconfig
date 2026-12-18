@@ -14,6 +14,7 @@ import (
 	"time"
 
 	adapter "github.com/sxwebdev/xconfig/cli/urfavecli"
+	sc "github.com/sxwebdev/xconfig/internal/securecli"
 	local "github.com/sxwebdev/xconfig/sourcers/xconfiglocal"
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
@@ -44,7 +45,12 @@ func (r runner) Init(ctx context.Context) error {
 	return bindProject(ctx, r.bindRemote, r.project)
 }
 
-func resolve(ctx context.Context, c *cli.Command) (adapter.Target, error) {
+type invocation struct {
+	version string
+	args    []string
+}
+
+func (i invocation) resolve(ctx context.Context, c *cli.Command) (adapter.Target, error) {
 	id, remote, err := resolveProject(ctx, c)
 	if err != nil {
 		return adapter.Target{}, err
@@ -57,15 +63,16 @@ func resolve(ctx context.Context, c *cli.Command) (adapter.Target, error) {
 	if err != nil {
 		return adapter.Target{}, err
 	}
-	return adapter.Target{Runner: runner{m, id, remote}, Project: &id}, nil
+	return i.target(c, runner{m, id, remote})
 }
 
 func Run(parent context.Context, args []string, out, errout io.Writer, version string) error {
 	ctx, stop := signal.NotifyContext(parent, os.Interrupt)
 	defer stop()
 
-	command, err := adapter.Command(adapter.Config{
-		Name: "xconfig", EnableGit: true, Resolve: resolve, EnableDestroy: true, ReadFile: readFile,
+	inv := invocation{version, args}
+	cfg := adapter.Config{
+		Name: "xconfig", EnableGit: true, Resolve: inv.resolve, EnableDestroy: true, ReadFile: readFile,
 		ReadSecret: func(ctx context.Context) (string, error) {
 			if !term.IsTerminal(int(os.Stdin.Fd())) {
 				return "", errTerminal
@@ -87,6 +94,11 @@ func Run(parent context.Context, args []string, out, errout io.Writer, version s
 				}
 				argv = []string{shell}
 			}
+			if protected, ok := r.(interface {
+				launch(context.Context, context.Context, []string) error
+			}); ok {
+				return protected.launch(ctx, parent, argv)
+			}
 			target := r.(runner)
 			return target.Run(ctx, func(socket string) error {
 				child := exec.CommandContext(ctx, argv[0], argv[1:]...)
@@ -97,10 +109,13 @@ func Run(parent context.Context, args []string, out, errout io.Writer, version s
 				return runChild(parent, child, 2*time.Minute)
 			})
 		},
-	})
+	}
+	extra := inv.platform(&cfg)
+	command, err := adapter.Command(cfg)
 	if err != nil {
 		return err
 	}
+	command.Commands = append(command.Commands, extra...)
 	command.Version = version
 	command.Writer = out
 	command.ErrWriter = errout
@@ -133,6 +148,7 @@ var errTerminal = errors.New("set requires an interactive terminal")
 // ErrorMessage never echoes arbitrary decoder, command-line or OS error text.
 func ErrorMessage(err error) string {
 	for _, e := range []error{
+		sc.ErrTrust, sc.ErrInstall, sc.ErrBrew, sc.ErrTransfer, local.ErrMigrationRequired, local.ErrHelperRequired, local.ErrDirectMigration,
 		local.ErrRetireKey, local.ErrNotInitialized, local.ErrExists, local.ErrAccessDenied,
 		local.ErrInvalidConfig, local.ErrKeyUnavailable, local.ErrCorruptedStorage, local.ErrSecretNotFound,
 		local.ErrSessionRequired, local.ErrSessionClosed, local.ErrInvalidValue, local.ErrUnsupported,
