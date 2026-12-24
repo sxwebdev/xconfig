@@ -55,7 +55,7 @@ and review any formatting changes.
 3. Run the preflight:
 
    ```bash
-   make release-check     # needs goreleaser v2.19.0
+   make release-check     # needs goreleaser v2.20.7
    make release-snapshot  # optional; writes .artifacts/release/
    ```
 

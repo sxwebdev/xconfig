@@ -10,7 +10,7 @@ require (
 	github.com/sxwebdev/xconfig v0.8.0
 	github.com/sxwebdev/xconfig/cli/urfavecli v0.8.0
 	github.com/sxwebdev/xconfig/sourcers/xconfiglocal v0.8.0
-	github.com/urfave/cli/v3 v3.15.2
+	github.com/urfave/cli/v3 v3.16.2
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
 )

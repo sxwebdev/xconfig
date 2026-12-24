@@ -14,3 +14,5 @@ go.work*
 /dev/tools/*
 !/dev/tools/go.mod
 !/dev/tools/go.sum
+
+.DS_Store
