@@ -29,10 +29,10 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
@@ -52,7 +52,7 @@ jobs:
           gh release create "cmd/xconfig-keychain/$VERSION" --target "$GITHUB_SHA" --latest=false \
             --title "xconfig-keychain $VERSION" --notes "Independent macOS Keychain helper. A binary change may require Keychain approval." \
             .artifacts/keychain/*.tar.gz .artifacts/keychain/checksums.txt
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: helper-formula
           path: .artifacts/keychain/xconfig-keychain.rb
@@ -62,7 +62,7 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: helper-formula
       - name: Open the helper formula pull request

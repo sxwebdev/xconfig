@@ -17,10 +17,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
@@ -32,10 +32,10 @@ jobs:
   vuln:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
@@ -59,36 +59,36 @@ jobs:
           - watchers/xconfigfsnotify
           - tests/integration
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
       # Submodules require the core of their own unreleased version, which
       # resolves only through the workspace.
       - run: go run tools/dev.go workspace
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10.0.0
         with:
-          version: v2.15.0
+          version: v2.16.0
           working-directory: ${{ matrix.module }}
 
   release-snapshot:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
       - run: go run tools/release.go
-      - uses: goreleaser/goreleaser-action@v7
+      - uses: goreleaser/goreleaser-action@v7.3.0
         with:
-          version: v2.19.0
+          version: v2.20.7
           install-only: true
       - run: goreleaser check
       # Use the same macOS runner for the Keychain scan and the CLI build.
@@ -126,7 +126,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/Formula"
           cp .artifacts/keychain/xconfig-keychain.rb .artifacts/release/xconfig.rb "$RUNNER_TEMP/Formula/"
           brew style "$RUNNER_TEMP/Formula/xconfig-keychain.rb" "$RUNNER_TEMP/Formula/xconfig.rb"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-snapshot
           path: .artifacts/release/
