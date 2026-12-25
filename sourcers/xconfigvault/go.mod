@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	github.com/hashicorp/vault-client-go v0.4.3
-	github.com/sxwebdev/xconfig v0.8.0
+	github.com/sxwebdev/xconfig v0.8.1
 )
 
 require (
